@@ -77,7 +77,9 @@ def compute_macro_sections(sections_profile):
     return sorted(result, key=lambda x: x["t_start"])
 
 
-def mood_por_bpm(bpm):
+def mood_por_bpm(bpm, is_audiobook=False):
+    if is_audiobook or bpm <= 0:
+        return "audiolibro"
     if bpm >= 125:
         return "accion"      # combate / pelea
     if bpm >= 115:
@@ -95,7 +97,12 @@ def split_title(filename):
     return n.strip(), ""
 
 
-def main(copy_audio=False):
+def main(copy_audio=False, scan_dir=None):
+    if scan_dir:
+        from scan_library import scan_directory
+        print(f"📁 Escaneando primero el directorio de audiolibros/música: {scan_dir}")
+        scan_directory(scan_dir)
+
     if not os.path.exists(DB_NAME):
         print("✘ No existe la base de datos.", file=sys.stderr)
         return 1
@@ -141,6 +148,15 @@ def main(copy_audio=False):
         base = os.path.basename(fp)
         title, artist = split_title(base)
         bpm = float(r["bpm"] or 0)
+        dur = float(r["duration"] or 0)
+        base_lower = base.lower()
+        is_audiobook = (
+            bpm == 0 or
+            dur > 600 or
+            any(k in base_lower for k in ("capitulo", "capítulo", "chapter", "audiobook", "audilib", "seccion", "sección"))
+        )
+        mood = mood_por_bpm(bpm, is_audiobook=is_audiobook)
+
         tp = json.loads(r["transition_points"]) if r["transition_points"] else []
         cues = [{
             "t": p.get("timestamp_seg"),
@@ -163,13 +179,14 @@ def main(copy_audio=False):
             "id": r["id"],
             "file": base,
             "title": title,
-            "artist": artist,
+            "artist": artist if artist else ("Audiolibro" if is_audiobook else ""),
             "bpm": round(bpm, 1),
-            "duration": round(float(r["duration"] or 0), 1),
-            "mood": mood_por_bpm(bpm),
-            "cue_points": cues,
-            "intro_beats": _beats(r["intro_beats"]),
-            "outro_beats": _beats(r["outro_beats"]),
+            "duration": round(dur, 1),
+            "mood": mood,
+            "is_audiobook": is_audiobook,
+            "cue_points": cues if not is_audiobook else [],
+            "intro_beats": _beats(r["intro_beats"]) if not is_audiobook else [],
+            "outro_beats": _beats(r["outro_beats"]) if not is_audiobook else [],
             # Secciones globales para display en la app (2-3 macro-secciones)
             "macro_sections": macro_secs,
             # Cue points personalizados por el usuario (anclas con margen protegido)

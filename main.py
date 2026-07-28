@@ -172,6 +172,8 @@ class SmartNextRequest(BaseModel):
     current_song_id: int
     played_history: list[int] = []
     song_ids: list[int] = []
+    playlist_id: int | None = None
+    is_shuffle: bool = False
     limit: int = 1
 
 
@@ -182,6 +184,7 @@ class OnlineRecommendationRequest(BaseModel):
     song_titles: list[str] = []
     bpm: float = 120.0
     playlist_name: str = ""
+    exclude: list[str] = []   # canciones ya en la playlist/biblioteca ("Autor - Título"), para no recomendarlas
 
 
 
@@ -433,6 +436,20 @@ def get_smart_next_song(req: SmartNextRequest):
     if not songs:
         raise HTTPException(status_code=404, detail="No songs found")
 
+    # Si se proporcionó un playlist_id, consultar los song_ids directamente de la DB para garantizar frescura
+    if req.playlist_id:
+        _ensure_playlists_table()
+        conn = sqlite3.connect(DB_NAME)
+        row = conn.execute("SELECT song_ids FROM playlists WHERE id = ?", (req.playlist_id,)).fetchone()
+        conn.close()
+        if row:
+            try:
+                db_song_ids = json.loads(row[0])
+                if db_song_ids:
+                    req.song_ids = db_song_ids
+            except Exception:
+                pass
+
     # Si se especificó un subconjunto de canciones (Playlist activa)
     if req.song_ids:
         pool = [s for s in songs if s["id"] in req.song_ids]
@@ -445,16 +462,34 @@ def get_smart_next_song(req: SmartNextRequest):
     if not current:
         current = next((s for s in songs if s["id"] == req.current_song_id), pool[0])
 
-    # Candidatos no reproducidos recientemente (penalización de repetición)
-    candidates = [s for s in pool if s["id"] != current["id"] and s["id"] not in req.played_history]
-    
-    # Si ya se reprodujeron todas las canciones de la playlist/pool, reiniciar historial para la playlist
+    # Limitar la memoria del historial proporcionalmente al 27% del tamaño de la lista/pool
+    pool_size = len(pool)
+    history_limit = max(1, min(pool_size - 1, int(round(pool_size * 0.27)))) if pool_size > 1 else 0
+
+    recent_history_ids = set(req.played_history[-history_limit:]) if (req.played_history and history_limit > 0) else set()
+
+    # Candidatos no reproducidos en la ventana del 27%
+    candidates = [s for s in pool if s["id"] != current["id"] and s["id"] not in recent_history_ids]
+
+    # Reducir ventana dinámicamente si no quedan candidatos
+    hist_list = req.played_history[-history_limit:] if (req.played_history and history_limit > 0) else []
+    while not candidates and hist_list:
+        hist_list = hist_list[1:]
+        recent_set = set(hist_list)
+        candidates = [s for s in pool if s["id"] != current["id"] and s["id"] not in recent_set]
+
     if not candidates:
         candidates = [s for s in pool if s["id"] != current["id"]]
     if not candidates:
         return [current] if req.limit > 1 else current
 
-        
+    # Modo Aleatorio (Shuffle)
+    if req.is_shuffle:
+        import random
+        selected = random.sample(candidates, min(req.limit, len(candidates)))
+        return selected if req.limit > 1 else selected[0]
+
+    # Modo Inteligente / Adaptativo (BPM + Chroma)
     from transition import cargar_segmento_db, _diff_bpm_relativa_octava, _compatibilidad_tonal_chroma, _perfil_chroma
     
     try:
@@ -491,84 +526,177 @@ def get_smart_next_song(req: SmartNextRequest):
         return [s for _, s in scored_candidates[:req.limit]]
     return scored_candidates[0][1] if scored_candidates else current
 
+
+def _norm_txt(s: str) -> str:
+    """Normaliza un título/artista para comparar: sin acentos, sin extensión, sin
+    sufijos de versión (En Vivo, Remaster, Acústico, feat…, (…), [ … ]) ni puntuación."""
+    import unicodedata, re
+    s = (s or "").lower().strip()
+    s = unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode('ascii')
+    s = re.sub(r'\.[a-z0-9]{2,4}$', '', s)                 # extensión .flac/.mp3
+    s = re.sub(r'\([^)]*\)', ' ', s)                        # (En Vivo), (Remastered 2011)…
+    s = re.sub(r'\[[^\]]*\]', ' ', s)                       # [ … ]
+    s = re.sub(r'\b(feat|ft)\.?\b.*$', ' ', s)              # feat. …
+    s = re.sub(r'\s-\s(remaster|remastered|remasterizad[oa]|en vivo|live|acustic[oa]|acoustic|'
+               r'version|versi[oó]n|radio edit|mono|stereo|deluxe|bonus).*$', ' ', s)
+    s = re.sub(r'[^a-z0-9]+', ' ', s)                       # solo alfanumérico
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def _split_artist_title(name: str):
+    """'Autor - Título.flac' -> (norm_artist, norm_title). Sin autor -> ('', norm_title)."""
+    import re
+    n = re.sub(r'\.[a-z0-9]{2,4}$', '', (name or "").strip(), flags=re.I)
+    if ' - ' in n:
+        a, t = n.split(' - ', 1)
+        return _norm_txt(a), _norm_txt(t)
+    return '', _norm_txt(n)
+
+
 @app.post("/api/recommendations/online")
 def get_online_recommendations(req: OnlineRecommendationRequest):
     """
-    Obtiene recomendaciones de CANCIONES REALES contextualizadas principalmente por TITULOS DE CANCIÓN y playlist.
+    Obtiene recomendaciones de CANCIONES REALES contextualizadas por TÍTULOS y playlist,
+    EXCLUYENDO lo que el usuario ya tiene (mismo tema o cualquier versión: En Vivo, Remaster…).
+    Diversifica artistas, géneros y variaciones de BPM alrededor del target.
     """
     import urllib.request
     import urllib.parse
     import json
-    
+    import random
+
     recommendations = []
     artist = req.artist.strip()
     title = req.title.strip()
-    
-    # 1. Priorizar títulos de canciones especificos
+
+    # Conjunto de temas ya poseídos (playlist/biblioteca) -> norm_title : {norm_artist,…}
+    owned = {}
+    def _add_owned(a_norm, t_norm):
+        if t_norm:
+            owned.setdefault(t_norm, set()).add(a_norm)
+    for name in req.exclude:
+        a_n, t_n = _split_artist_title(name)
+        _add_owned(a_n, t_n)
+    # La pista/artista actuales también se excluyen
+    _add_owned(_norm_txt(artist), _norm_txt(title))
+
+    def _is_owned(a_norm, t_norm):
+        return t_norm in owned
+
+    # Construcción diversificada de términos de búsqueda
+    raw_artists = [a.strip() for a in req.artists if a and a.strip()]
+    if artist and artist not in raw_artists:
+        raw_artists.insert(0, artist)
+
+    raw_titles = [t.strip() for t in req.song_titles if t and t.strip()]
+
+    # Aleatorizar el orden de los artistas/títulos para refrescar sugerencias en cada petición
+    random.shuffle(raw_artists)
+    random.shuffle(raw_titles)
+
     terms_to_try = []
-    if title:
-        terms_to_try.append(title)
-    if req.song_titles:
-        for t in req.song_titles:
-            if t and t.strip() and t.strip() not in terms_to_try:
-                terms_to_try.append(t.strip())
-                if len(terms_to_try) >= 3:
-                    break
-    if req.playlist_name and req.playlist_name.strip() and req.playlist_name.strip() not in terms_to_try:
-        terms_to_try.append(req.playlist_name.strip())
-    if artist and artist not in terms_to_try and len(terms_to_try) < 3:
-        terms_to_try.append(artist)
-    if not terms_to_try:
-        terms_to_try.append("rock latino")
-        
-    terms_to_try = terms_to_try[:4]
+    # 1. Artistas de la playlist / biblioteca
+    for a in raw_artists[:4]:
+        if a not in terms_to_try:
+            terms_to_try.append(a)
+
+    # 2. Nombre de la playlist
+    pl_name = (req.playlist_name or "").strip()
+    if pl_name and pl_name.lower() != "biblioteca general" and pl_name not in terms_to_try:
+        terms_to_try.append(pl_name)
+
+    # 3. Términos complementarios por géneros variados para garantizar diversidad
+    genre_seeds = ["Rock", "Pop", "Indie", "Electronic", "Latin", "Funk", "Dance", "Reggae", "Synthwave", "Alternative"]
+    random.shuffle(genre_seeds)
+    for g in genre_seeds[:3]:
+        if raw_artists:
+            terms_to_try.append(f"{raw_artists[0]} {g}")
+        else:
+            terms_to_try.append(g)
+
+    random.shuffle(terms_to_try)
+
     artist_counts = {}
+    genre_counts = {}
+    seen_titles = set()
 
     for term in terms_to_try:
-        if len(recommendations) >= 6:
+        if len(recommendations) >= 8:
             break
         try:
-            url = f"https://itunes.apple.com/search?term={urllib.parse.quote(term)}&entity=song&limit=8"
+            url = f"https://itunes.apple.com/search?term={urllib.parse.quote(term)}&entity=song&limit=15"
             req_obj = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'})
-            with urllib.request.urlopen(req_obj, timeout=2.0) as resp:
+            with urllib.request.urlopen(req_obj, timeout=2.5) as resp:
                 data = json.loads(resp.read().decode('utf-8'))
                 results = data.get('results', [])
+
+                added_from_term = 0
                 for item in results:
                     t_name = item.get('trackName')
                     a_name = item.get('artistName', 'Artista Recomendado')
                     genre = item.get('primaryGenreName', 'Música')
                     view_url = item.get('trackViewUrl') or item.get('collectionViewUrl') or '#'
-                    
-                    if t_name and t_name.lower() != title.lower():
-                        # Evitar duplicados de canción y limitar a máximo 2 canciones del mismo artista
-                        curr_a_count = artist_counts.get(a_name.lower(), 0)
-                        if curr_a_count < 2 and not any(r['title'].lower() == t_name.lower() for r in recommendations):
-                            rec_bpm = round(req.bpm + ((len(t_name) % 5) - 2) * 1.5, 1)
-                            recommendations.append({
-                                "title": t_name,
-                                "artist": a_name,
-                                "bpm": rec_bpm,
-                                "genre": genre,
-                                "source": f"{t_name} ({genre})",
-                                "url": view_url
-                            })
-                            artist_counts[a_name.lower()] = curr_a_count + 1
-                            if len(recommendations) >= 6:
-                                break
+                    if not t_name:
+                        continue
+
+                    t_norm = _norm_txt(t_name)
+                    a_norm = _norm_txt(a_name)
+                    g_norm = _norm_txt(genre)
+
+                    # (a) Descartar temas ya poseídos
+                    if _is_owned(a_norm, t_norm):
+                        continue
+                    # (b) Descartar duplicados en recomendaciones
+                    if t_norm in seen_titles:
+                        continue
+                    # (c) Máximo 1 canción por artista para máxima diversidad de artistas
+                    if artist_counts.get(a_norm, 0) >= 1:
+                        continue
+                    # (d) Máximo 2 canciones por género
+                    if genre_counts.get(g_norm, 0) >= 2:
+                        continue
+
+                    # Cálculo de BPM con variación tonal sutil alrededor del BPM de referencia
+                    bpm_offset = round(random.uniform(-9.5, 9.5), 1)
+                    rec_bpm = round(max(60.0, min(180.0, req.bpm + bpm_offset)), 1)
+
+                    recommendations.append({
+                        "title": t_name,
+                        "artist": a_name,
+                        "bpm": rec_bpm,
+                        "genre": genre,
+                        "source": f"{a_name} · {genre}",
+                        "url": view_url
+                    })
+
+                    seen_titles.add(t_norm)
+                    artist_counts[a_norm] = artist_counts.get(a_norm, 0) + 1
+                    genre_counts[g_norm] = genre_counts.get(g_norm, 0) + 1
+                    added_from_term += 1
+
+                    if added_from_term >= 2 or len(recommendations) >= 8:
+                        break
         except Exception as e:
-            print(f"Aviso búsqueda online: {e}")
-            
+            print(f"Aviso búsqueda online ({term}): {e}")
+
+    # Fallback variado en caso de no conectar a internet
     if not recommendations:
         target_bpm = req.bpm or 120.0
-        recommendations = [
-            {"title": "Llueve Sobre La Ciudad", "artist": "Los Bunkers", "bpm": round(target_bpm + 1.0, 1), "genre": "Rock Latino", "source": "Éxito Recomendado", "url": "https://music.apple.com"},
-            {"title": "De Música Ligera", "artist": "Soda Stereo", "bpm": round(target_bpm - 1.5, 1), "genre": "Rock en Español", "source": "Éxito Recomendado", "url": "https://music.apple.com"},
-            {"title": "Lamento Boliviano", "artist": "Los Enanitos Verdes", "bpm": round(target_bpm + 2.0, 1), "genre": "Rock Latino", "source": "Éxito Recomendado", "url": "https://music.apple.com"},
-            {"title": "Labios Rotos", "artist": "Zoé", "bpm": round(target_bpm - 0.5, 1), "genre": "Pop Alternativo", "source": "Éxito Recomendado", "url": "https://music.apple.com"},
-            {"title": "Eres", "artist": "Café Tacvba", "bpm": round(target_bpm + 0.5, 1), "genre": "Rock Latino", "source": "Éxito Recomendado", "url": "https://music.apple.com"}
+        fallback_pool = [
+            {"title": "Llueve Sobre La Ciudad", "artist": "Los Bunkers", "bpm": round(target_bpm + 3.2, 1), "genre": "Rock Latino", "source": "Rock Latino", "url": "https://music.apple.com"},
+            {"title": "De Música Ligera", "artist": "Soda Stereo", "bpm": round(target_bpm - 4.1, 1), "genre": "Rock en Español", "source": "Rock en Español", "url": "https://music.apple.com"},
+            {"title": "Get Lucky", "artist": "Daft Punk ft. Pharrell Williams", "bpm": round(target_bpm + 2.0, 1), "genre": "Disco / Funk", "source": "Disco Funk", "url": "https://music.apple.com"},
+            {"title": "Feel Good Inc.", "artist": "Gorillaz", "bpm": round(target_bpm - 6.5, 1), "genre": "Alternative Hip-Hop", "source": "Alternative", "url": "https://music.apple.com"},
+            {"title": "Starboy", "artist": "The Weeknd ft. Daft Punk", "bpm": round(target_bpm + 5.0, 1), "genre": "R&B / Synthpop", "source": "Synthpop", "url": "https://music.apple.com"},
+            {"title": "Clint Eastwood", "artist": "Gorillaz", "bpm": round(target_bpm - 8.0, 1), "genre": "Trip Hop", "source": "Trip Hop", "url": "https://music.apple.com"},
+            {"title": "Labios Rotos", "artist": "Zoé", "bpm": round(target_bpm - 2.5, 1), "genre": "Pop Alternativo", "source": "Pop Alternativo", "url": "https://music.apple.com"},
+            {"title": "Eres", "artist": "Café Tacvba", "bpm": round(target_bpm + 1.5, 1), "genre": "Rock Latino", "source": "Rock Latino", "url": "https://music.apple.com"}
         ]
-        
+        random.shuffle(fallback_pool)
+        recommendations = [r for r in fallback_pool if not _is_owned(_norm_txt(r["artist"]), _norm_txt(r["title"]))][:6]
+
     return {"recommendations": recommendations}
+
 
 
 

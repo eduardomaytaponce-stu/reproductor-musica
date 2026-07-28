@@ -585,6 +585,38 @@ def analyze_song(filepath):
         print(f"✘ Error leyendo metadatos: {e}", file=sys.stderr)
         return None
 
+    # --- Fast-path para capítulos de audiolibro o archivos de audio largos (> 10 min) ---
+    filename_lower = os.path.basename(filepath).lower()
+    is_chapter_or_audiobook = (
+        duration > 600.0 or 
+        any(k in filename_lower for k in ("capitulo", "capítulo", "chapter", "audiobook", "audilib", "seccion", "sección"))
+    )
+
+    if is_chapter_or_audiobook:
+        print("   🎙️ Detectado capítulo de audiolibro / audio largo. Análisis ligero activado.")
+        return {
+            "duration": duration,
+            "bpm": 0.0,
+            "bpm_confidence": 1.0,
+            "rms_full": [],
+            "onset_full": [],
+            "sections": [{
+                "t_start": 0.0,
+                "t_end": round(duration, 1),
+                "duration": round(duration, 1),
+                "bpm_local": 0.0,
+                "rms_mean": 0.0,
+                "onset_mean": 0.0,
+                "sc_mean": 0.0,
+                "arousal": 0.0,
+                "valence": 0.5,
+            }],
+            "intro": {"rms": [], "chroma": [], "spectral_centroid": [], "beats": []},
+            "outro": {"rms": [], "chroma": [], "spectral_centroid": [], "beats": []},
+            "transition_points": [],
+            "alertas": ["🎙️ Audiolibro / Capítulo: sin análisis musical ni transiciones DJ."],
+        }
+
     # --- 1. Curvas completas ---------------------------------------------
     print("   📈 Extrayendo curvas de energía completas (1 val/seg)...")
     try:

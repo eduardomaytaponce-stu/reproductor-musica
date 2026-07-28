@@ -460,6 +460,11 @@
             font-family: 'JetBrains Mono', monospace; font-size: 0.64rem; font-weight: 700;
             background: rgba(192, 132, 252, 0.2); color: #e9d5ff;
         }
+        /* Modo de transición Pro (puentes por vectores) resaltado en ámbar */
+        #transition-mode-toggle.pro { background: rgba(253, 230, 138, 0.28); color: #fde68a; }
+        /* Selector desplegable del tipo de mezcla, con el mismo look de pastilla */
+        select.mode-pill { -webkit-appearance: none; appearance: none; padding: 4px 12px; }
+        select.mode-pill option { background: #1e1b2e; color: #e9d5ff; }
 
         /* Waveform Canvas oculto en la barra pero activo en segundo plano para el motor */
         #canvas-visualizer { display: none; }
@@ -477,7 +482,7 @@
 
         /* Menú Flotante Añadir a Playlist */
         .add-menu {
-            position: fixed; z-index: 2100; min-width: 190px; max-height: 300px; overflow-y: auto;
+            position: fixed; z-index: 3500; min-width: 200px; max-height: 320px; overflow-y: auto;
             background: rgba(30, 27, 46, 0.96); backdrop-filter: blur(20px);
             border: 1px solid var(--glass-border); border-radius: 14px; padding: 6px;
             box-shadow: 0 12px 40px rgba(15, 23, 42, 0.6);
@@ -549,7 +554,10 @@
                     <h2 id="active-pl-title">🎵 Biblioteca General</h2>
                     <p id="active-pl-meta">0 canciones disponibles</p>
                 </div>
-                <button class="btn btn-neon" id="active-pl-recommend-btn">⚡ Recomendaciones Inteligentes</button>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <button class="btn btn-neon" id="active-pl-shuffle-btn" style="background: rgba(192, 132, 252, 0.2); color: #e9d5ff;">🔀 Reproducir Aleatorio</button>
+                    <button class="btn btn-neon" id="active-pl-recommend-btn">⚡ Recomendaciones Inteligentes</button>
+                </div>
             </div>
 
             <div class="active-playlist-tracks" id="active-pl-tracks">
@@ -600,6 +608,7 @@
         <!-- Centro: Controles + Barra de Progreso -->
         <div class="bar-center">
             <div class="audio-buttons-row">
+                <button class="btn-circle" id="shuffle-btn" title="Modo Aleatorio (Shuffle)">🔀</button>
                 <button class="btn-circle" id="prev-btn" title="Retroceder">⏮</button>
                 <button class="btn-circle btn-play" id="play-btn" title="Reproducir / Pausa">▶</button>
                 <button class="btn-circle" id="next-btn" title="Adelantar">⏭</button>
@@ -627,7 +636,14 @@
                 <span id="mode-label">DJ · mezcla</span>
             </button>
 
-            <button class="mode-pill" id="transition-mode-toggle" title="Modo Transición">Nativo</button>
+            <select class="mode-pill" id="crossfade-type" title="Tipo de mezcla / crossfade">
+                <option value="auto">Auto · DSP</option>
+                <option value="crossfade" selected>Crossfade</option>
+                <option value="lowpass">Barrido Filtro</option>
+                <option value="vinyl">Freno Vinilo</option>
+                <option value="echo">Eco / Delay</option>
+            </select>
+            <button class="mode-pill" id="transition-mode-toggle" title="Nativo: cada canción suena un mínimo (~20s). Pro: transiciones puente por vectores DSP, sin respetar la duración.">Nativo</button>
             <button class="btn btn-neon" id="force-mix-btn" style="font-size:0.7rem; padding:6px 12px;">Mezclar</button>
         </div>
     </div>
@@ -669,6 +685,7 @@
 
         async function handleSongEnded() {
             if (!isPlaying) return;
+            if (mixLock) return;   // una transición/crossfade ya gestiona el avance de pista
             if (nextSong) {
                 const toPlay = nextSong;
                 nextSong = null;
@@ -692,6 +709,24 @@
         const bufferLength = analyser.frequencyBinCount;
         const dataArray = new Uint8Array(bufferLength);
 
+        // --- Cadena de eco/delay global (efecto de transición "Eco / Delay") ---
+        const globalDelay = audioCtx.createDelay(2.0);
+        const globalDelayFeedback = audioCtx.createGain();
+        globalDelayFeedback.gain.value = 0.55;
+        globalDelay.delayTime.value = 0.35;               // eco de 350ms
+        globalDelay.connect(globalDelayFeedback);
+        globalDelayFeedback.connect(globalDelay);          // realimentación
+        const globalDelayGain = audioCtx.createGain();
+        globalDelayGain.gain.value = 0.0;                  // silenciado por defecto
+        globalDelay.connect(globalDelayGain);
+
+        // Divs de estado ocultos (compat. con el motor de mezcla; no ocupan UI)
+        const deckStatusEl = document.getElementById('deck-status');
+        const beatSyncStatusEl = document.getElementById('beat-sync-status');
+        const fadeStatusEl = document.getElementById('fade-status');
+
+        let songStartedAt = 0;   // marca de inicio de la pista activa (para el mínimo del modo Nativo)
+
         let songs = [];
         let currentSong = null;
         let nextSong = null;
@@ -701,6 +736,8 @@
 
         let activePlaylistId = null;
         let activePlaylistSongs = [];
+        let playlists = [];   // caché global de playlists (usado por el modal de recomendaciones)
+        let isShuffleMode = false;
 
         // Historial de Reproducción (Fix de Botón Retroceder)
         let playedHistoryStack = [];
@@ -709,6 +746,8 @@
         const playBtn = document.getElementById('play-btn');
         const prevBtn = document.getElementById('prev-btn');
         const nextBtn = document.getElementById('next-btn');
+        const shuffleBtn = document.getElementById('shuffle-btn');
+        const activePlShuffleBtn = document.getElementById('active-pl-shuffle-btn');
         const songsList = document.getElementById('songs-list');
         const scanBtn = document.getElementById('scan-btn');
         const musicPathInput = document.getElementById('music-path');
@@ -771,7 +810,13 @@
                 const res = await fetch('/api/songs');
                 songs = await res.json();
                 renderSongs();
-                renderActivePlaylistView(null);
+                if (activePlaylistId) {
+                    const pl = playlists.find(p => p.id === activePlaylistId);
+                    if (pl) renderActivePlaylistView(pl);
+                    else renderActivePlaylistView(null);
+                } else {
+                    renderActivePlaylistView(null);
+                }
             } catch (err) { console.error("Error cargando canciones:", err); }
         }
 
@@ -891,6 +936,7 @@
 
             activeDeck.audio.play().then(() => {
                 isPlaying = true;
+                songStartedAt = Date.now();   // reinicia el contador de tiempo mínimo (modo Nativo)
                 playBtn.textContent = '⏸';
                 discCoverEl.classList.add('playing');
             }).catch(e => console.error("Error al reproducir audio:", e));
@@ -958,13 +1004,15 @@
             let playlistName = "Biblioteca General";
             let playlistArtists = [];
             let playlistSongTitles = [];
+            let ownedNames = songs.map(s => s.title);
             if (activePlaylistId && activePlaylistId !== 'library') {
                 const pl = playlists.find(p => p.id == activePlaylistId);
                 if (pl) {
                     playlistName = pl.name;
                     const plSongs = songs.filter(s => (pl.song_ids || []).includes(s.id));
-                    playlistArtists = [...new Set(plSongs.map(s => splitTitle(s.title).author).filter(Boolean))].slice(0, 3);
-                    playlistSongTitles = plSongs.map(s => splitTitle(s.title).title).filter(Boolean).slice(0, 3);
+                    ownedNames = plSongs.map(s => s.title);
+                    playlistArtists = [...new Set(plSongs.map(s => splitTitle(s.title).author).filter(Boolean))].slice(0, 4);
+                    playlistSongTitles = plSongs.map(s => splitTitle(s.title).title).filter(Boolean).slice(0, 4);
                 } else if (activePlTitleEl && activePlTitleEl.textContent) {
                     playlistName = activePlTitleEl.textContent.replace('📋 ', '').trim();
                 }
@@ -984,25 +1032,31 @@
             `;
 
             modal.innerHTML = `
-                <div style="background: rgba(30,27,46,0.95); border: 1px solid var(--glass-border); border-radius: 24px; width: 100%; max-width: 680px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6); padding: 24px;">
+                <div style="background: rgba(30,27,46,0.95); border: 1px solid var(--glass-border); border-radius: 24px; width: 100%; max-width: 720px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,0.6); padding: 24px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--glass-border); padding-bottom: 14px; margin-bottom: 16px;">
                         <div>
-                            <h3 style="font-family:'Playfair Display',serif; font-size: 1.3rem; color: var(--texto-titulo);">⚡ Recomendaciones Inteligentes</h3>
+                            <h3 style="font-family:'Playfair Display',serif; font-size: 1.3rem; color: var(--texto-titulo); display:flex; align-items:center; gap:8px;">⚡ Recomendaciones Inteligentes</h3>
                             <p style="font-family:'JetBrains Mono',monospace; font-size: 0.72rem; color: var(--texto-tenue);">Playlist: <strong style="color:var(--lavanda)">${playlistName}</strong> · Pista: ${nm.title} (${currentSong.bpm ? Math.round(currentSong.bpm) + ' BPM' : 'Sin BPM'})</p>
                         </div>
                         <button id="close-modal-btn" style="background: rgba(248,250,252,0.1); border: none; color: var(--texto-titulo); border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-size: 1.1rem;">✕</button>
                     </div>
 
-                    <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding-right: 4px;">
+                    <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; padding-right: 4px;">
                         <div>
-                            <h4 style="font-family:'JetBrains Mono',monospace; font-size: 0.78rem; text-transform: uppercase; color: var(--lavanda); margin-bottom: 10px;">🎵 En tu Biblioteca Local (DSP / Chroma)</h4>
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                                <h4 style="font-family:'JetBrains Mono',monospace; font-size: 0.78rem; text-transform: uppercase; color: var(--lavanda); margin:0;">🎵 En tu Biblioteca Local (DSP / Chroma)</h4>
+                                <button id="refresh-local-btn" class="btn" style="font-size:0.72rem; padding: 4px 10px; background: rgba(192, 132, 252, 0.15); border: 1px solid var(--glass-border); color: #e9d5ff; border-radius: 8px; cursor: pointer;" title="Refrescar sugerencias locales">🔄 Refrescar</button>
+                            </div>
                             <div id="local-recs-container" style="display: flex; flex-direction: column; gap: 6px;">
                                 <div style="font-size:0.8rem; color:var(--texto-tenue); padding:10px; text-align:center;">Buscando coincidencias armónicas locales...</div>
                             </div>
                         </div>
 
                         <div>
-                            <h4 style="font-family:'JetBrains Mono',monospace; font-size: 0.78rem; text-transform: uppercase; color: var(--crema); margin-bottom: 10px;">🌐 Descubrimiento en la Web (ListenBrainz / MusicBrainz)</h4>
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+                                <h4 style="font-family:'JetBrains Mono',monospace; font-size: 0.78rem; text-transform: uppercase; color: var(--crema); margin:0;">🌐 Descubrimiento en la Web (Escena Global / Multigénero)</h4>
+                                <button id="refresh-online-btn" class="btn" style="font-size:0.72rem; padding: 4px 10px; background: rgba(192, 132, 252, 0.15); border: 1px solid var(--glass-border); color: #e9d5ff; border-radius: 8px; cursor: pointer;" title="Refrescar sugerencias web">🔄 Refrescar</button>
+                            </div>
                             <div id="online-recs-container" style="display: flex; flex-direction: column; gap: 6px;">
                                 <div style="font-size:0.8rem; color:var(--texto-tenue); padding:10px; text-align:center;">Conectando con el catálogo global...</div>
                             </div>
@@ -1015,82 +1069,106 @@
             modal.querySelector('#close-modal-btn').onclick = () => modal.remove();
             modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
 
-            // Cargar de forma asíncrona recomendaciones locales
-            fetch('/api/songs/smart_next', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ current_song_id: currentSong.id, played_history: playedHistoryStack, limit: 5 })
-            }).then(res => res.ok ? res.json() : []).then(data => {
-                const localRecs = Array.isArray(data) ? data : (data ? [data] : []);
+            function loadLocalRecs() {
                 const container = modal.querySelector('#local-recs-container');
                 if (!container) return;
-                if (!localRecs.length) {
-                    container.innerHTML = '<div style="font-size:0.8rem; color:var(--texto-tenue); padding:10px;">No se encontraron otras canciones locales similares.</div>';
-                    return;
-                }
-                container.innerHTML = localRecs.map(s => {
-                    const snm = splitTitle(s.title);
-                    return `
-                        <div class="rec-local-item" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: rgba(248,250,252,0.03); border-radius: 12px;">
-                            <div>
-                                <div style="font-family:'Playfair Display',serif; font-size: 0.9rem; color: var(--texto-titulo);">${snm.title}</div>
-                                <div style="font-size: 0.72rem; color: var(--texto-tenue);">${snm.author || 'Biblioteca Local'}</div>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <span style="font-family:'JetBrains Mono',monospace; font-size: 0.75rem; color: var(--crema);">${s.bpm ? Math.round(s.bpm) + ' BPM' : ''}</span>
-                                <button class="btn btn-add-rec-item" data-id="${s.id}" style="font-size:0.75rem; padding: 4px 10px; background: rgba(248,250,252,0.1); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--crema); cursor: pointer;" title="Añadir a playlist">➕</button>
-                                <button class="btn btn-neon btn-play-rec-item" data-id="${s.id}" style="font-size:0.7rem; padding: 4px 10px; cursor: pointer;">▶ Sonar</button>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
+                container.innerHTML = '<div style="font-size:0.8rem; color:var(--texto-tenue); padding:10px; text-align:center;">Buscando coincidencias armónicas locales...</div>';
 
-                container.querySelectorAll('.btn-add-rec-item').forEach(btn => {
-                    btn.onclick = (e) => { e.stopPropagation(); const s = songs.find(x => x.id === parseInt(btn.dataset.id)); if (s) openAddToPlaylist(s, btn); };
-                });
-                container.querySelectorAll('.btn-play-rec-item').forEach(btn => {
-                    btn.onclick = (e) => { e.stopPropagation(); const s = songs.find(x => x.id === parseInt(btn.dataset.id)); if (s) { selectAndPlayTrack(s); modal.remove(); } };
-                });
-            }).catch(() => {});
+                fetch('/api/songs/smart_next', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ current_song_id: currentSong.id, played_history: playedHistoryStack, is_shuffle: true, limit: 6 })
+                }).then(res => res.ok ? res.json() : []).then(data => {
+                    const localRecs = Array.isArray(data) ? data : (data ? [data] : []);
+                    if (!localRecs.length) {
+                        container.innerHTML = '<div style="font-size:0.8rem; color:var(--texto-tenue); padding:10px;">No se encontraron otras canciones locales similares.</div>';
+                        return;
+                    }
+                    container.innerHTML = localRecs.map(s => {
+                        const snm = splitTitle(s.title);
+                        return `
+                            <div class="rec-local-item" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: rgba(248,250,252,0.03); border-radius: 12px; border: 1px solid var(--glass-border);">
+                                <div>
+                                    <div style="font-family:'Playfair Display',serif; font-size: 0.9rem; color: var(--texto-titulo);">${snm.title}</div>
+                                    <div style="font-size: 0.72rem; color: var(--texto-tenue);">${snm.author || 'Biblioteca Local'}</div>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <span style="font-family:'JetBrains Mono',monospace; font-size: 0.75rem; color: var(--crema);">${s.bpm ? Math.round(s.bpm) + ' BPM' : ''}</span>
+                                    <button class="btn btn-add-rec-item" data-id="${s.id}" style="font-size:0.75rem; padding: 4px 10px; background: rgba(248,250,252,0.1); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--crema); cursor: pointer;" title="Añadir a playlist">➕</button>
+                                    <button class="btn btn-neon btn-play-rec-item" data-id="${s.id}" style="font-size:0.7rem; padding: 4px 10px; cursor: pointer;">▶ Sonar</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
 
-            // Cargar de forma asíncrona recomendaciones web
-            fetch('/api/recommendations/online', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    artist: nm.author,
-                    title: nm.title,
-                    artists: playlistArtists,
-                    song_titles: playlistSongTitles,
-                    playlist_name: playlistName,
-                    bpm: currentSong.bpm || 120.0
-                })
-            }).then(res => res.ok ? res.json() : { recommendations: [] }).then(data => {
-                const onlineRecs = data.recommendations || [];
+                    container.querySelectorAll('.btn-add-rec-item').forEach(btn => {
+                        btn.onclick = (e) => {
+                            e.stopPropagation();
+                            const s = songs.find(x => x.id === parseInt(btn.dataset.id));
+                            if (s) openAddToPlaylist(s, btn);
+                        };
+                    });
+                    container.querySelectorAll('.btn-play-rec-item').forEach(btn => {
+                        btn.onclick = (e) => {
+                            e.stopPropagation();
+                            const s = songs.find(x => x.id === parseInt(btn.dataset.id));
+                            if (s) { selectAndPlayTrack(s); modal.remove(); }
+                        };
+                    });
+                }).catch(() => {});
+            }
+
+            function loadOnlineRecs() {
                 const container = modal.querySelector('#online-recs-container');
                 if (!container) return;
-                if (!onlineRecs.length) {
-                    container.innerHTML = '<div style="font-size:0.8rem; color:var(--texto-tenue); padding:10px;">Sin resultados de recomendaciones web por el momento.</div>';
-                    return;
-                }
-                container.innerHTML = onlineRecs.map(r => `
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: rgba(248,250,252,0.02); border-radius: 12px; border: 1px solid var(--glass-border);">
-                        <div>
-                            <div style="font-family:'Playfair Display',serif; font-size: 0.9rem; color: var(--texto-titulo);">${r.title}</div>
-                            <div style="font-size: 0.72rem; color: var(--texto-tenue);">${r.artist} · <em style="color:var(--lavanda)">${r.source}</em></div>
-                        </div>
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <span style="font-family:'JetBrains Mono',monospace; font-size: 0.75rem; color: var(--texto-tenue);">${r.bpm} BPM</span>
-                            <button class="btn btn-add-web-item" data-title="${r.title}" data-artist="${r.artist}" style="font-size:0.75rem; padding: 4px 10px; background: rgba(248,250,252,0.1); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--crema); cursor: pointer;" title="Guardar recomendación">➕</button>
-                            <a href="${r.url}" target="_blank" style="text-decoration:none;" class="mode-pill">🔗 Ver en Web</a>
-                        </div>
-                    </div>
-                `).join('');
+                container.innerHTML = '<div style="font-size:0.8rem; color:var(--texto-tenue); padding:10px; text-align:center;">Conectando con el catálogo global...</div>';
 
-                container.querySelectorAll('.btn-add-web-item').forEach(btn => {
-                    btn.onclick = (e) => { e.stopPropagation(); openAddToPlaylist({ id: -1, title: `${btn.dataset.artist} - ${btn.dataset.title}` }, btn); };
-                });
-            }).catch(() => {});
+                fetch('/api/recommendations/online', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        artist: nm.author,
+                        title: nm.title,
+                        artists: playlistArtists,
+                        song_titles: playlistSongTitles,
+                        playlist_name: playlistName,
+                        bpm: currentSong.bpm || 120.0,
+                        exclude: ownedNames
+                    })
+                }).then(res => res.ok ? res.json() : { recommendations: [] }).then(data => {
+                    const onlineRecs = data.recommendations || [];
+                    if (!onlineRecs.length) {
+                        container.innerHTML = '<div style="font-size:0.8rem; color:var(--texto-tenue); padding:10px;">Sin resultados de recomendaciones web por el momento.</div>';
+                        return;
+                    }
+                    container.innerHTML = onlineRecs.map(r => `
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: rgba(248,250,252,0.02); border-radius: 12px; border: 1px solid var(--glass-border);">
+                            <div>
+                                <div style="font-family:'Playfair Display',serif; font-size: 0.9rem; color: var(--texto-titulo);">${r.title}</div>
+                                <div style="font-size: 0.72rem; color: var(--texto-tenue);">${r.artist} · <em style="color:var(--lavanda)">${r.source}</em></div>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span style="font-family:'JetBrains Mono',monospace; font-size: 0.75rem; color: var(--texto-tenue);">${r.bpm} BPM</span>
+                                <button class="btn btn-add-web-item" data-title="${r.title}" data-artist="${r.artist}" style="font-size:0.75rem; padding: 4px 10px; background: rgba(248,250,252,0.1); border: 1px solid var(--glass-border); border-radius: 8px; color: var(--crema); cursor: pointer;" title="Guardar recomendación">➕</button>
+                                <a href="${r.url}" target="_blank" style="text-decoration:none;" class="mode-pill">🔗 Ver en Web</a>
+                            </div>
+                        </div>
+                    `).join('');
+
+                    container.querySelectorAll('.btn-add-web-item').forEach(btn => {
+                        btn.onclick = (e) => {
+                            e.stopPropagation();
+                            openAddToPlaylist({ id: -1, title: `${btn.dataset.artist} - ${btn.dataset.title}` }, btn);
+                        };
+                    });
+                }).catch(() => {});
+            }
+
+            modal.querySelector('#refresh-local-btn').onclick = loadLocalRecs;
+            modal.querySelector('#refresh-online-btn').onclick = loadOnlineRecs;
+
+            loadLocalRecs();
+            loadOnlineRecs();
         }
 
 
@@ -1109,7 +1187,22 @@
 
 
 
-        // --- Barras de Progreso y Volumen ---
+        // Punto de salida "enérgico" de una canción según sus vectores/cue points DSP.
+        // El modo Pro transiciona aquí (por comunicación de vectores), sin esperar al final.
+        function exitTriggerTime(song) {
+            const total = (song && song.duration) ? song.duration : 0;
+            const pts = (song && song.transition_points) || [];
+            if (total <= 30) return Math.max(0, total - 5);
+            const tail = pts.filter(p => (p.clase === 'energico' || (typeof p.clase === 'string' && p.clase.startsWith('nivel_') && parseInt(p.clase.split('_')[1]) >= 6))
+                                      && p.tipo !== 'outro'
+                                      && p.timestamp_seg > total * 0.7
+                                      && p.timestamp_seg < total - 8);
+            if (tail.length) return Math.max(...tail.map(p => p.timestamp_seg));
+            const o = pts.find(p => p.tipo === 'outro');
+            return (o && o.timestamp_seg) ? o.timestamp_seg : total - 15;
+        }
+
+        // --- Barras de Progreso + Auto-mezcla ---
         setInterval(() => {
             if (playbackMode === 'hifi') return;
             if (!isPlaying || !currentSong || !activeDeck.audio) return;
@@ -1119,7 +1212,188 @@
             progressBarFill.style.width = `${pct}%`;
             timeElapsedEl.textContent = formatTime(current);
             timeTotalEl.textContent = formatTime(total);
+
+            // Disparo automático de la transición en el punto óptimo
+            if (total > 30 && !mixLock && nextSong) {
+                let trigger;
+                if (transitionMode === 'pro') {
+                    // PRO: transiciona por comunicación de vectores DSP, sin exigir tiempo mínimo.
+                    trigger = exitTriggerTime(currentSong);
+                } else {
+                    // NATIVO: respeta un mínimo de reproducción y usa el outro natural.
+                    if ((Date.now() - songStartedAt) / 1000 < MIN_PLAY_NATIVO) return;
+                    let outroTime = total - 15;
+                    const outroPt = (currentSong.transition_points || []).find(pt => pt.tipo === 'outro');
+                    if (outroPt && outroPt.timestamp_seg) outroTime = outroPt.timestamp_seg;
+                    trigger = outroTime;
+                }
+                if (current >= trigger) triggerTransition();
+            }
         }, 250);
+
+        // ===========================================================
+        //  MOTOR DE TRANSICIÓN (crossfade / barrido / vinilo / eco)
+        //  Mezcla el deck activo con el inactivo usando el análisis DSP
+        //  (BPM + vectores chroma) que calcula el backend en /api/transition.
+        // ===========================================================
+        async function triggerTransition() {
+            if (playbackMode === 'hifi') { if (typeof HiFi !== 'undefined') HiFi.next(); return; }   // corte gapless bit-perfect
+            if (mixLock || !nextSong || !currentSong) return;
+            initAudioGraph();
+            mixLock = true;
+
+            fadeStatusEl.textContent = 'Analizando mezcla...';
+
+            // Punto de partida: el tipo elegido en el desplegable ('auto' = decide el backend)
+            let transitionType = (activeEffect === 'auto') ? 'crossfade' : activeEffect;
+            let transitionDuration = transitionType === 'crossfade' ? 6.0
+                : (transitionType === 'lowpass' ? 4.5 : (transitionType === 'vinyl' ? 1.8 : 4.0));
+            let maxGainB = currentVolume;
+            let data = null;
+
+            try {
+                const res = await fetch('/api/transition', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        song_a_id: currentSong.id,
+                        song_b_id: nextSong.id,
+                        current_time_a: activeDeck.audio.currentTime
+                    })
+                });
+                if (res.ok) {
+                    data = await res.json();
+                    // En modo Auto seguimos la recomendación DSP; con tipo fijo, respetamos la elección.
+                    if (activeEffect === 'auto' && data.tipo_transicion) transitionType = data.tipo_transicion;
+                    if (data.parametros && data.parametros.duracion_seg) transitionDuration = data.parametros.duracion_seg;
+                    if (data.parametros && data.parametros.ganancia_inicio_B) maxGainB = data.parametros.ganancia_inicio_B * currentVolume;
+                    if (data.razon) {
+                        const sim = data.diagnostico ? (data.diagnostico.similitud_armonica * 100).toFixed(1) : '?';
+                        appendChatBubble(`🤖 <b>DJ DSP:</b> ${data.razon}<br><i>Similitud armónica: ${sim}%</i>`, 'assistant');
+                    }
+                }
+            } catch (err) {
+                console.warn("Transición: usando parámetros por defecto (backend no disponible):", err);
+            }
+
+            fadeStatusEl.textContent = 'Mezclando...';
+
+            // Preparar deck entrante
+            inactiveDeck.audio.src = `/api/stream/${nextSong.id}`;
+            inactiveDeck.filter.type = "allpass";
+            inactiveDeck.filter.frequency.value = 20000;
+            inactiveDeck.gainNode.gain.value = 0.001;
+
+            inactiveDeck.audio.play().then(() => {
+                const now = audioCtx.currentTime;
+                // Tempo/tono nativo en ambos decks: el crossfade es solo por ganancia (sin distorsión).
+                inactiveDeck.audio.playbackRate = 1.0;
+                activeDeck.audio.playbackRate = 1.0;
+
+                if (transitionType === 'crossfade_suave' || transitionType === 'crossfade') {
+                    activeDeck.gainNode.gain.setValueAtTime(activeDeck.gainNode.gain.value, now);
+                    activeDeck.gainNode.gain.linearRampToValueAtTime(0.0, now + transitionDuration);
+                    inactiveDeck.gainNode.gain.setValueAtTime(0.0, now);
+                    inactiveDeck.gainNode.gain.linearRampToValueAtTime(maxGainB, now + transitionDuration);
+
+                } else if (transitionType === 'barrido_filtro' || transitionType === 'lowpass') {
+                    activeDeck.filter.type = "lowpass";
+                    activeDeck.filter.frequency.setValueAtTime(20000, now);
+                    activeDeck.filter.frequency.exponentialRampToValueAtTime(150, now + transitionDuration);
+                    activeDeck.gainNode.gain.setValueAtTime(activeDeck.gainNode.gain.value, now);
+                    activeDeck.gainNode.gain.linearRampToValueAtTime(0.0, now + transitionDuration);
+                    inactiveDeck.gainNode.gain.setValueAtTime(0.0, now);
+                    inactiveDeck.gainNode.gain.linearRampToValueAtTime(maxGainB, now + transitionDuration);
+
+                } else if (transitionType === 'freno_vinilo' || transitionType === 'vinyl') {
+                    const startTime = performance.now();
+                    const audioEl = activeDeck.audio;
+                    (function rampDown(time) {
+                        const progress = Math.min(1, ((time - startTime) / 1000) / 1.5);
+                        audioEl.playbackRate = Math.max(0.05, 1.0 - progress);
+                        if (progress < 1) requestAnimationFrame(rampDown);
+                        else { audioEl.playbackRate = 1.0; audioEl.pause(); }
+                    })(startTime);
+                    activeDeck.gainNode.gain.setValueAtTime(activeDeck.gainNode.gain.value, now);
+                    activeDeck.gainNode.gain.linearRampToValueAtTime(0.0, now + 1.2);
+                    inactiveDeck.gainNode.gain.setValueAtTime(0.0, now);
+                    inactiveDeck.gainNode.gain.linearRampToValueAtTime(maxGainB, now + 1.5);
+
+                } else if (transitionType === 'eco_delay' || transitionType === 'echo') {
+                    globalDelayGain.gain.setValueAtTime(0.0, now);
+                    globalDelayGain.gain.linearRampToValueAtTime(0.85, now + 0.1);
+                    activeDeck.gainNode.gain.setValueAtTime(activeDeck.gainNode.gain.value, now);
+                    activeDeck.gainNode.gain.linearRampToValueAtTime(0.0, now + 0.15);
+                    inactiveDeck.gainNode.gain.setValueAtTime(0.0, now);
+                    inactiveDeck.gainNode.gain.linearRampToValueAtTime(maxGainB, now + 0.8);
+                    globalDelayGain.gain.setValueAtTime(0.85, now + transitionDuration - 1.0);
+                    globalDelayGain.gain.linearRampToValueAtTime(0.0, now + transitionDuration);
+                } else {
+                    // Fallback: crossfade por ganancia
+                    activeDeck.gainNode.gain.linearRampToValueAtTime(0.0, now + transitionDuration);
+                    inactiveDeck.gainNode.gain.setValueAtTime(0.0, now);
+                    inactiveDeck.gainNode.gain.linearRampToValueAtTime(maxGainB, now + transitionDuration);
+                }
+
+                setTimeout(async () => {
+                    // Restaurar el deck saliente a un estado limpio
+                    activeDeck.audio.pause();
+                    activeDeck.audio.currentTime = 0;
+                    activeDeck.filter.type = "allpass";
+                    activeDeck.filter.frequency.value = 20000;
+                    activeDeck.audio.playbackRate = 1.0;
+
+                    // Intercambiar decks: el entrante pasa a ser el activo
+                    const temp = activeDeck; activeDeck = inactiveDeck; inactiveDeck = temp;
+
+                    currentSong = nextSong;
+                    songStartedAt = Date.now();
+                    updateNowPlaying(currentSong);
+                    nextSong = await selectSmartNextSong(currentSong);
+
+                    deckStatusEl.textContent = `Deck ${activeDeck.id === 1 ? 'A' : 'B'} Activo`;
+                    fadeStatusEl.textContent = 'Transición completa';
+                    renderSongs();
+                    mixLock = false;
+                }, transitionDuration * 1000);
+
+            }).catch(e => {
+                console.error("No se pudo iniciar la pista entrante:", e);
+                mixLock = false;
+            });
+        }
+
+        // Selector del tipo de mezcla (desplegable)
+        const crossfadeTypeSel = document.getElementById('crossfade-type');
+        if (crossfadeTypeSel) {
+            activeEffect = crossfadeTypeSel.value;
+            crossfadeTypeSel.addEventListener('change', () => { activeEffect = crossfadeTypeSel.value; });
+        }
+
+        // Interruptor Nativo <-> Pro
+        const transitionModeToggle = document.getElementById('transition-mode-toggle');
+        if (transitionModeToggle) {
+            transitionModeToggle.addEventListener('click', () => {
+                transitionMode = (transitionMode === 'nativo') ? 'pro' : 'nativo';
+                transitionModeToggle.textContent = (transitionMode === 'nativo') ? 'Nativo' : 'Pro';
+                transitionModeToggle.classList.toggle('pro', transitionMode === 'pro');
+                toast(transitionMode === 'pro'
+                    ? 'Modo Pro: transiciones puente por vectores, sin respetar la duración.'
+                    : 'Modo Nativo: cada canción suena un mínimo antes de mezclar.');
+            });
+        }
+
+        // Botón "Mezclar" (fuerza la transición inmediata)
+        const forceMixBtn = document.getElementById('force-mix-btn');
+        if (forceMixBtn) {
+            forceMixBtn.addEventListener('click', async () => {
+                if (playbackMode === 'hifi') { if (typeof HiFi !== 'undefined') HiFi.next(); return; }
+                if (!currentSong) { toast("Reproduce una canción primero."); return; }
+                initAudioGraph();
+                if (!nextSong) nextSong = await selectSmartNextSong(currentSong);
+                if (nextSong) triggerTransition();
+            });
+        }
 
         progressBarSlider.addEventListener('click', (e) => {
             if (!currentSong) return;
@@ -1150,10 +1424,41 @@
             });
         });
 
+        function toggleShuffleMode(forceState) {
+            isShuffleMode = (typeof forceState === 'boolean') ? forceState : !isShuffleMode;
+            if (shuffleBtn) {
+                shuffleBtn.style.background = isShuffleMode ? 'rgba(192, 132, 252, 0.4)' : 'rgba(248, 250, 252, 0.06)';
+                shuffleBtn.style.color = isShuffleMode ? '#e9d5ff' : 'var(--texto-titulo)';
+                shuffleBtn.style.boxShadow = isShuffleMode ? '0 0 12px rgba(192, 132, 252, 0.5)' : 'none';
+            }
+            toast(isShuffleMode ? '🔀 Modo Aleatorio activado' : '▶ Modo Adaptativo / Secuencial activado');
+            if (currentSong) {
+                selectSmartNextSong(currentSong).then(next => { nextSong = next; });
+            }
+        }
+
+        if (shuffleBtn) shuffleBtn.addEventListener('click', () => toggleShuffleMode());
+
+        if (activePlShuffleBtn) {
+            activePlShuffleBtn.addEventListener('click', () => {
+                toggleShuffleMode(true);
+                let pool = (activePlaylistId && activePlaylistSongs.length) ? activePlaylistSongs : songs;
+                if (pool.length > 0) {
+                    let randomIdx = Math.floor(Math.random() * pool.length);
+                    selectAndPlayTrack(pool[randomIdx]);
+                }
+            });
+        }
+
         async function loadPlaylists() {
             try {
                 const saved = await (await fetch('/api/playlists')).json();
+                playlists = saved;   // mantener sincronizada la caché global
                 renderPlaylists(saved);
+                if (activePlaylistId) {
+                    const pl = saved.find(p => p.id === activePlaylistId);
+                    if (pl) renderActivePlaylistView(pl);
+                }
             } catch (e) { console.error(e); }
         }
 
@@ -1192,7 +1497,13 @@
                 if (name) {
                     await fetch('/api/playlists', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, song_ids: [song.id] }) });
                     toast(`Creada «${name}» con la canción`);
-                    loadPlaylists();
+                    await loadPlaylists();
+                    if (currentSong) nextSong = await selectSmartNextSong(currentSong);
+                    if (anchor && anchor.tagName === 'BUTTON') {
+                        anchor.textContent = '✓';
+                        anchor.style.color = '#4ade80';
+                        anchor.style.borderColor = '#4ade80';
+                    }
                 }
                 closeAddMenu();
             };
@@ -1208,7 +1519,13 @@
                     if (!has) {
                         await fetch(`/api/playlists/${p.id}/songs/${song.id}`, { method: 'POST' });
                         toast(`Añadida a «${p.name}»`);
-                        loadPlaylists();
+                        await loadPlaylists();
+                        if (currentSong) nextSong = await selectSmartNextSong(currentSong);
+                        if (anchor && anchor.tagName === 'BUTTON') {
+                            anchor.textContent = '✓';
+                            anchor.style.color = '#4ade80';
+                            anchor.style.borderColor = '#4ade80';
+                        }
                     }
                     closeAddMenu();
                 };
@@ -1216,9 +1533,30 @@
             });
 
             document.body.appendChild(menu);
-            const r = anchor.getBoundingClientRect();
-            menu.style.top = `${r.bottom + 4}px`;
-            menu.style.left = `${Math.max(8, Math.min(r.left - 120, window.innerWidth - 230))}px`;
+
+            // Ajuste de posición flotante inteligente (inteligencia viewport PC/Mobile)
+            const r = anchor ? anchor.getBoundingClientRect() : { bottom: 100, top: 80, left: 100 };
+            const menuHeight = menu.offsetHeight;
+            const menuWidth = menu.offsetWidth || 210;
+            const viewportH = window.innerHeight;
+            const viewportW = window.innerWidth;
+
+            const maxAllowedH = Math.min(320, viewportH - 30);
+            menu.style.maxHeight = `${maxAllowedH}px`;
+
+            let topPos = r.bottom + 4;
+            if (r.bottom + menuHeight > viewportH - 10) {
+                if (r.top - menuHeight - 4 >= 10) {
+                    topPos = r.top - menuHeight - 4;
+                } else {
+                    topPos = Math.max(10, viewportH - maxAllowedH - 10);
+                }
+            }
+            menu.style.top = `${topPos}px`;
+
+            let leftPos = Math.max(10, Math.min(r.left - 100, viewportW - menuWidth - 10));
+            menu.style.left = `${leftPos}px`;
+
             setTimeout(() => document.addEventListener('click', closeAddMenu, { once: true }), 0);
         }
 
@@ -1238,21 +1576,27 @@
             modeLabel.textContent = (playbackMode === 'dj') ? 'DJ · mezcla' : 'Hi-Fi · bit-perfect';
         });
 
-        // Smart Next Backend con BPM y Penalización de Historial sin repetición
+        // Smart Next Backend con BPM y Penalización de Historial proporcional (27%)
         async function selectSmartNextSong(current) {
             if (!current) return null;
-            let playlistSongIds = (activePlaylistSongs && activePlaylistSongs.length > 0) 
-                ? activePlaylistSongs.map(s => s.id) 
-                : [];
-            
+            let currentList = (activePlaylistId && activePlaylistSongs && activePlaylistSongs.length > 0)
+                ? activePlaylistSongs
+                : songs;
+
+            let playlistSongIds = currentList.map(s => s.id);
+            let historyLimit = Math.max(1, Math.min(currentList.length - 1, Math.round(currentList.length * 0.27)));
+            let trimmedHistory = playedHistoryStack.slice(-historyLimit);
+
             try {
                 const res = await fetch('/api/songs/smart_next', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ 
                         current_song_id: current.id, 
-                        played_history: playedHistoryStack,
+                        played_history: trimmedHistory,
                         song_ids: playlistSongIds,
+                        playlist_id: activePlaylistId,
+                        is_shuffle: isShuffleMode,
                         limit: 1 
                     })
                 });
@@ -1263,8 +1607,12 @@
                 }
             } catch (e) {}
 
-            let currentList = (activePlaylistSongs && activePlaylistSongs.length > 0) ? activePlaylistSongs : songs;
-            return currentList.find(s => s.id !== current.id) || null;
+            let candidates = currentList.filter(s => s.id !== current.id && !trimmedHistory.includes(s.id));
+            if (!candidates.length) candidates = currentList.filter(s => s.id !== current.id);
+            if (isShuffleMode && candidates.length) {
+                return candidates[Math.floor(Math.random() * candidates.length)];
+            }
+            return candidates[0] || currentList.find(s => s.id !== current.id) || null;
         }
 
 
@@ -1274,7 +1622,10 @@
             audioCtx.resume();
             deck1.initializeSource(); deck2.initializeSource();
             deck1.gainNode.connect(analyser); deck2.gainNode.connect(analyser);
+            // Ruta húmeda hacia el eco/delay (solo suena cuando globalDelayGain sube)
+            deck1.filter.connect(globalDelay); deck2.filter.connect(globalDelay);
             analyser.connect(audioCtx.destination);
+            globalDelayGain.connect(audioCtx.destination);
             audioGraphInitialized = true;
         }
 

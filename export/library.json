@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated_at": "2026-07-24T16:39:12",
+  "generated_at": "2026-07-26T08:18:58",
   "count": 185,
   "moods": [
     "accion",
@@ -17,6 +17,7 @@
       "bpm": 117.5,
       "duration": 267.8,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -151,6 +152,7 @@
       "bpm": 117.5,
       "duration": 305.6,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -282,6 +284,7 @@
       "bpm": 98.4,
       "duration": 266.7,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -390,6 +393,7 @@
       "bpm": 113.5,
       "duration": 268.4,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -508,6 +512,7 @@
       "bpm": 76.0,
       "duration": 209.0,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -630,6 +635,7 @@
       "bpm": 136.8,
       "duration": 550.3,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -761,6 +767,7 @@
       "bpm": 92.6,
       "duration": 171.0,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -892,6 +899,7 @@
       "bpm": 70.6,
       "duration": 224.1,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -1022,6 +1030,7 @@
       "bpm": 80.8,
       "duration": 321.4,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -1160,6 +1169,7 @@
       "bpm": 123.0,
       "duration": 183.9,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -1269,6 +1279,7 @@
       "bpm": 123.0,
       "duration": 256.9,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -1398,6 +1409,7 @@
       "bpm": 127.5,
       "duration": 306.5,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -1508,6 +1520,7 @@
       "bpm": 123.0,
       "duration": 177.1,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -1639,6 +1652,7 @@
       "bpm": 92.3,
       "duration": 181.9,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -1774,6 +1788,7 @@
       "bpm": 123.0,
       "duration": 240.4,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -1901,6 +1916,7 @@
       "bpm": 98.4,
       "duration": 266.7,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -2009,6 +2025,7 @@
       "bpm": 123.0,
       "duration": 578.0,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -2141,6 +2158,7 @@
       "bpm": 93.5,
       "duration": 223.8,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -2269,6 +2287,7 @@
       "bpm": 129.2,
       "duration": 158.8,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -2393,6 +2412,7 @@
       "bpm": 117.5,
       "duration": 212.3,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -2544,6 +2564,7 @@
       "bpm": 99.4,
       "duration": 220.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -2675,6 +2696,7 @@
       "bpm": 108.3,
       "duration": 180.9,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -2798,6 +2820,7 @@
       "bpm": 120.4,
       "duration": 191.3,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -2944,6 +2967,7 @@
       "bpm": 102.4,
       "duration": 212.0,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -3066,6 +3090,7 @@
       "bpm": 117.5,
       "duration": 233.5,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -3195,6 +3220,7 @@
       "bpm": 111.4,
       "duration": 224.5,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -3327,6 +3353,7 @@
       "bpm": 114.7,
       "duration": 238.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -3451,6 +3478,7 @@
       "bpm": 107.2,
       "duration": 233.7,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -3567,6 +3595,7 @@
       "bpm": 128.3,
       "duration": 161.8,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -3684,6 +3713,7 @@
       "bpm": 95.7,
       "duration": 124.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -3764,6 +3794,7 @@
       "bpm": 118.6,
       "duration": 180.4,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -3879,6 +3910,7 @@
       "bpm": 129.2,
       "duration": 222.0,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -4000,6 +4032,7 @@
       "bpm": 94.2,
       "duration": 340.3,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -4145,6 +4178,7 @@
       "bpm": 123.0,
       "duration": 237.9,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -4265,6 +4299,7 @@
       "bpm": 117.7,
       "duration": 250.5,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -4402,6 +4437,7 @@
       "bpm": 71.8,
       "duration": 198.6,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -4538,6 +4574,7 @@
       "bpm": 80.8,
       "duration": 205.5,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -4676,6 +4713,7 @@
       "bpm": 112.3,
       "duration": 165.3,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -4791,6 +4829,7 @@
       "bpm": 112.3,
       "duration": 164.2,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -4910,6 +4949,7 @@
       "bpm": 117.7,
       "duration": 250.5,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -5047,6 +5087,7 @@
       "bpm": 102.1,
       "duration": 292.2,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -5163,6 +5204,7 @@
       "bpm": 129.2,
       "duration": 194.4,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -5303,6 +5345,7 @@
       "bpm": 107.8,
       "duration": 222.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -5423,6 +5466,7 @@
       "bpm": 98.3,
       "duration": 262.2,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -5563,6 +5607,7 @@
       "bpm": 113.2,
       "duration": 351.6,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -5698,6 +5743,7 @@
       "bpm": 136.0,
       "duration": 166.4,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -5834,6 +5880,7 @@
       "bpm": 120.1,
       "duration": 142.3,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -5941,6 +5988,7 @@
       "bpm": 71.8,
       "duration": 246.8,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -6089,6 +6137,7 @@
       "bpm": 112.3,
       "duration": 203.3,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -6201,6 +6250,7 @@
       "bpm": 99.0,
       "duration": 284.5,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -6331,6 +6381,7 @@
       "bpm": 109.6,
       "duration": 193.5,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -6463,6 +6514,7 @@
       "bpm": 82.5,
       "duration": 189.1,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -6599,6 +6651,7 @@
       "bpm": 86.1,
       "duration": 152.8,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -6744,6 +6797,7 @@
       "bpm": 97.5,
       "duration": 285.0,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -6871,6 +6925,7 @@
       "bpm": 129.2,
       "duration": 207.2,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -6989,6 +7044,7 @@
       "bpm": 117.5,
       "duration": 243.0,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -7127,6 +7183,7 @@
       "bpm": 123.0,
       "duration": 275.6,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -7234,6 +7291,7 @@
       "bpm": 110.2,
       "duration": 199.4,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -7343,6 +7401,7 @@
       "bpm": 115.1,
       "duration": 365.4,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -7470,6 +7529,7 @@
       "bpm": 95.7,
       "duration": 245.0,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -7573,6 +7633,7 @@
       "bpm": 80.8,
       "duration": 257.5,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -7702,6 +7763,7 @@
       "bpm": 99.4,
       "duration": 237.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -7827,6 +7889,7 @@
       "bpm": 123.0,
       "duration": 90.0,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -7940,6 +8003,7 @@
       "bpm": 76.0,
       "duration": 269.8,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -8068,6 +8132,7 @@
       "bpm": 106.7,
       "duration": 289.9,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -8209,6 +8274,7 @@
       "bpm": 129.2,
       "duration": 214.0,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -8350,6 +8416,7 @@
       "bpm": 124.0,
       "duration": 251.8,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -8496,6 +8563,7 @@
       "bpm": 92.3,
       "duration": 199.0,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -8642,6 +8710,7 @@
       "bpm": 112.5,
       "duration": 367.7,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -8778,6 +8847,7 @@
       "bpm": 99.4,
       "duration": 189.5,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -8936,6 +9006,7 @@
       "bpm": 129.2,
       "duration": 255.1,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -9069,6 +9140,7 @@
       "bpm": 86.1,
       "duration": 260.2,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -9174,6 +9246,7 @@
       "bpm": 110.9,
       "duration": 198.3,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -9298,6 +9371,7 @@
       "bpm": 112.3,
       "duration": 158.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -9420,6 +9494,7 @@
       "bpm": 120.8,
       "duration": 258.8,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -9530,6 +9605,7 @@
       "bpm": 103.4,
       "duration": 231.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -9658,6 +9734,7 @@
       "bpm": 123.0,
       "duration": 327.7,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -9784,6 +9861,7 @@
       "bpm": 119.1,
       "duration": 242.3,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -9921,6 +9999,7 @@
       "bpm": 117.4,
       "duration": 280.4,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -10054,6 +10133,7 @@
       "bpm": 117.5,
       "duration": 369.6,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -10189,6 +10269,7 @@
       "bpm": 136.0,
       "duration": 191.8,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -10308,6 +10389,7 @@
       "bpm": 129.2,
       "duration": 215.7,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -10451,6 +10533,7 @@
       "bpm": 136.0,
       "duration": 258.2,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -10599,6 +10682,7 @@
       "bpm": 109.2,
       "duration": 256.4,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -10726,6 +10810,7 @@
       "bpm": 129.2,
       "duration": 191.4,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -10846,6 +10931,7 @@
       "bpm": 123.0,
       "duration": 426.7,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -11003,6 +11089,7 @@
       "bpm": 99.4,
       "duration": 214.3,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -11101,6 +11188,7 @@
       "bpm": 95.0,
       "duration": 290.1,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -11222,6 +11310,7 @@
       "bpm": 123.0,
       "duration": 232.2,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -11356,6 +11445,7 @@
       "bpm": 132.1,
       "duration": 300.4,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -11510,6 +11600,7 @@
       "bpm": 128.4,
       "duration": 152.0,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -11642,6 +11733,7 @@
       "bpm": 93.0,
       "duration": 219.6,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -11790,6 +11882,7 @@
       "bpm": 136.0,
       "duration": 242.4,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -11924,6 +12017,7 @@
       "bpm": 118.1,
       "duration": 258.5,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -12054,6 +12148,7 @@
       "bpm": 105.2,
       "duration": 231.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -12179,6 +12274,7 @@
       "bpm": 114.7,
       "duration": 208.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -12312,6 +12408,7 @@
       "bpm": 100.2,
       "duration": 220.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -12457,6 +12554,7 @@
       "bpm": 95.7,
       "duration": 255.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -12584,6 +12682,7 @@
       "bpm": 97.3,
       "duration": 363.4,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -12740,6 +12839,7 @@
       "bpm": 115.2,
       "duration": 162.1,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -12853,6 +12953,7 @@
       "bpm": 140.1,
       "duration": 322.0,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -12999,6 +13100,7 @@
       "bpm": 130.1,
       "duration": 286.5,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -13139,6 +13241,7 @@
       "bpm": 129.2,
       "duration": 127.5,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -13270,6 +13373,7 @@
       "bpm": 71.3,
       "duration": 259.1,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -13389,6 +13493,7 @@
       "bpm": 121.7,
       "duration": 201.7,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -13508,6 +13613,7 @@
       "bpm": 112.3,
       "duration": 160.0,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -13634,6 +13740,7 @@
       "bpm": 71.8,
       "duration": 196.8,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -13753,6 +13860,7 @@
       "bpm": 99.4,
       "duration": 213.2,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -13874,6 +13982,7 @@
       "bpm": 113.9,
       "duration": 127.9,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -13994,6 +14103,7 @@
       "bpm": 105.4,
       "duration": 176.6,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -14108,6 +14218,7 @@
       "bpm": 112.3,
       "duration": 245.6,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -14244,6 +14355,7 @@
       "bpm": 123.0,
       "duration": 467.6,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -14367,6 +14479,7 @@
       "bpm": 120.2,
       "duration": 222.6,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -14491,6 +14604,7 @@
       "bpm": 103.4,
       "duration": 245.0,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -14617,6 +14731,7 @@
       "bpm": 89.2,
       "duration": 183.5,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -14744,6 +14859,7 @@
       "bpm": 133.8,
       "duration": 368.1,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -14862,6 +14978,7 @@
       "bpm": 105.7,
       "duration": 272.0,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -14987,6 +15104,7 @@
       "bpm": 129.2,
       "duration": 201.8,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -15117,6 +15235,7 @@
       "bpm": 80.8,
       "duration": 243.2,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -15261,6 +15380,7 @@
       "bpm": 71.8,
       "duration": 162.3,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -15385,6 +15505,7 @@
       "bpm": 118.6,
       "duration": 234.0,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -15525,6 +15646,7 @@
       "bpm": 117.5,
       "duration": 204.8,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -15648,6 +15770,7 @@
       "bpm": 95.7,
       "duration": 173.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -15767,6 +15890,7 @@
       "bpm": 122.7,
       "duration": 201.5,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -15908,6 +16032,7 @@
       "bpm": 99.4,
       "duration": 181.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -16023,6 +16148,7 @@
       "bpm": 103.4,
       "duration": 265.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -16147,6 +16273,7 @@
       "bpm": 99.4,
       "duration": 287.0,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -16262,6 +16389,7 @@
       "bpm": 95.7,
       "duration": 232.2,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -16377,6 +16505,7 @@
       "bpm": 136.0,
       "duration": 135.5,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -16499,6 +16628,7 @@
       "bpm": 111.2,
       "duration": 379.6,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -16632,6 +16762,7 @@
       "bpm": 95.7,
       "duration": 312.4,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -16753,6 +16884,7 @@
       "bpm": 129.2,
       "duration": 233.9,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -16883,6 +17015,7 @@
       "bpm": 107.1,
       "duration": 248.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -17014,6 +17147,7 @@
       "bpm": 116.7,
       "duration": 232.4,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -17166,6 +17300,7 @@
       "bpm": 136.0,
       "duration": 247.1,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -17298,6 +17433,7 @@
       "bpm": 71.8,
       "duration": 207.3,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -17433,6 +17569,7 @@
       "bpm": 114.5,
       "duration": 282.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -17588,6 +17725,7 @@
       "bpm": 117.5,
       "duration": 247.2,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -17692,6 +17830,7 @@
       "bpm": 117.5,
       "duration": 364.4,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -17832,6 +17971,7 @@
       "bpm": 124.8,
       "duration": 217.9,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -17973,6 +18113,7 @@
       "bpm": 123.0,
       "duration": 287.9,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -18103,6 +18244,7 @@
       "bpm": 129.2,
       "duration": 184.2,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -18230,6 +18372,7 @@
       "bpm": 99.4,
       "duration": 284.5,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -18360,6 +18503,7 @@
       "bpm": 99.4,
       "duration": 196.9,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -18478,6 +18622,7 @@
       "bpm": 103.4,
       "duration": 229.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -18611,6 +18756,7 @@
       "bpm": 129.2,
       "duration": 160.0,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -18712,6 +18858,7 @@
       "bpm": 114.7,
       "duration": 238.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -18836,6 +18983,7 @@
       "bpm": 99.4,
       "duration": 118.5,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -18958,6 +19106,7 @@
       "bpm": 117.5,
       "duration": 202.5,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -19085,6 +19234,7 @@
       "bpm": 89.1,
       "duration": 251.5,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -19207,6 +19357,7 @@
       "bpm": 97.0,
       "duration": 291.6,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -19329,6 +19480,7 @@
       "bpm": 103.4,
       "duration": 213.9,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -19449,6 +19601,7 @@
       "bpm": 70.0,
       "duration": 267.6,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -19594,6 +19747,7 @@
       "bpm": 80.8,
       "duration": 169.8,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -19710,6 +19864,7 @@
       "bpm": 76.0,
       "duration": 203.3,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -19855,6 +20010,7 @@
       "bpm": 123.0,
       "duration": 210.0,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -19951,6 +20107,7 @@
       "bpm": 106.0,
       "duration": 229.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -20082,6 +20239,7 @@
       "bpm": 80.8,
       "duration": 302.9,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -20237,6 +20395,7 @@
       "bpm": 80.8,
       "duration": 301.4,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -20380,6 +20539,7 @@
       "bpm": 123.0,
       "duration": 311.1,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -20498,6 +20658,7 @@
       "bpm": 112.8,
       "duration": 153.0,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -20631,6 +20792,7 @@
       "bpm": 123.0,
       "duration": 192.0,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -20760,6 +20922,7 @@
       "bpm": 129.2,
       "duration": 278.8,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -20897,6 +21060,7 @@
       "bpm": 117.5,
       "duration": 373.3,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -21024,6 +21188,7 @@
       "bpm": 89.1,
       "duration": 223.4,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -21142,6 +21307,7 @@
       "bpm": 112.3,
       "duration": 267.9,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -21257,6 +21423,7 @@
       "bpm": 68.0,
       "duration": 333.6,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -21388,6 +21555,7 @@
       "bpm": 138.7,
       "duration": 205.7,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -21525,6 +21693,7 @@
       "bpm": 94.3,
       "duration": 319.6,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -21628,6 +21797,7 @@
       "bpm": 76.0,
       "duration": 354.7,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -21765,6 +21935,7 @@
       "bpm": 117.5,
       "duration": 229.4,
       "mood": "energia",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -21900,6 +22071,7 @@
       "bpm": 107.1,
       "duration": 248.1,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -22031,6 +22203,7 @@
       "bpm": 129.2,
       "duration": 167.7,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -22156,6 +22329,7 @@
       "bpm": 92.3,
       "duration": 197.9,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -22271,6 +22445,7 @@
       "bpm": 90.7,
       "duration": 233.5,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -22402,6 +22577,7 @@
       "bpm": 97.7,
       "duration": 209.3,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -22548,6 +22724,7 @@
       "bpm": 70.8,
       "duration": 253.6,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -22682,6 +22859,7 @@
       "bpm": 111.0,
       "duration": 280.8,
       "mood": "enfoque",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -22842,6 +23020,7 @@
       "bpm": 136.0,
       "duration": 213.2,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -22979,6 +23158,7 @@
       "bpm": 129.2,
       "duration": 193.8,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -23108,6 +23288,7 @@
       "bpm": 126.7,
       "duration": 233.9,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -23228,6 +23409,7 @@
       "bpm": 69.4,
       "duration": 222.6,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -23352,6 +23534,7 @@
       "bpm": 129.2,
       "duration": 234.4,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -23487,6 +23670,7 @@
       "bpm": 152.0,
       "duration": 207.5,
       "mood": "accion",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -23624,6 +23808,7 @@
       "bpm": 86.1,
       "duration": 213.6,
       "mood": "relax",
+      "is_audiobook": false,
       "cue_points": [
         {
           "t": 0.0,
@@ -23794,7 +23979,8 @@
         230,
         264,
         280,
-        301
+        301,
+        422
       ],
       "target_bpm": null
     },
