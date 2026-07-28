@@ -1375,33 +1375,41 @@
 
         // ===========================================================
         //  REGIONES PROTEGIDAS ("no cortar aquí")
-        //  Un coro/clímax o un cue de usuario ("minuto vital") DEBE sonar entero:
-        //  la mezcla nunca se dispara dentro de estas ventanas.
+        //  Protección AUTOMÁTICA mínima: SOLO el coro principal (la sección de mayor
+        //  arousal). Todo lo demás se protege MANUALMENTE con cue points. Así la
+        //  transición por vectores conserva libertad en el resto de la canción.
         // ===========================================================
-        const AROUSAL_PROTECT_FLOOR = 0.30;   // arousal mínimo absoluto para ser "clímax"
-        const AROUSAL_PROTECT_REL   = 0.80;   // …o ≥ 80% del arousal máximo de ESA canción
-
         function _isIntroSection(s, total) {
-            return (s.t_start || 0) < Math.min(20, total * 0.10);   // el intro no se protege como salida
+            return (s.t_start || 0) < Math.min(20, total * 0.10);   // el intro no cuenta como coro
         }
 
-        function protectedRegions(song) {
+        function mainChorusSection(song) {
             const total = (song && song.duration) ? song.duration : 0;
+            const secs = (song.sections || []).filter(s => !_isIntroSection(s, total));
+            if (!secs.length) return null;
+            let chorus = secs[0];
+            secs.forEach(s => { if ((s.arousal || 0) > (chorus.arousal || 0)) chorus = s; });
+            return (chorus.arousal || 0) > 0 ? chorus : null;
+        }
+
+        const CHORUS_MAX_PROTECT = 30;   // s: máximo del coro a proteger (un gancho, no media canción)
+
+        function protectedRegions(song) {
             const regions = [];
-            // 1. Cue points del usuario: ventana ±margen (por defecto 8s)
+            // 1. Cue points del usuario (manuales): ventana ±margen — SIEMPRE se respetan.
             (song.user_cues || []).forEach(c => {
                 if (typeof c.t === 'number') {
                     const m = (c.marginSec != null ? c.marginSec : 8);
                     regions.push([Math.max(0, c.t - m), c.t + m]);
                 }
             });
-            // 2. Secciones "clímax" (coros/outros energéticos), umbral RELATIVO a la canción
-            //    (The Chain tiene arousal moderado ~0.33 pero su parte del 3:11 igual se protege).
-            const secs = (song.sections || []).filter(s => !_isIntroSection(s, total));
-            if (secs.length) {
-                const maxA = Math.max(...secs.map(s => s.arousal || 0), 0.001);
-                const thr = Math.max(AROUSAL_PROTECT_FLOOR, AROUSAL_PROTECT_REL * maxA);
-                secs.forEach(s => { if ((s.arousal || 0) >= thr) regions.push([s.t_start, s.t_end]); });
+            // 2. Automático: SOLO el coro principal, acotado a ~30s desde su inicio (el gancho).
+            //    Las secciones del analizador son gruesas; proteger la sección entera bloquearía
+            //    media canción y mataría la transición por vectores.
+            const chorus = mainChorusSection(song);
+            if (chorus) {
+                const start = chorus.t_start;
+                regions.push([start, Math.min(chorus.t_end, start + CHORUS_MAX_PROTECT)]);
             }
             return regions;
         }
