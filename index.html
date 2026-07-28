@@ -798,9 +798,20 @@
         let playlists = [];   // caché global de playlists (usado por el modal de recomendaciones)
         let isShuffleMode = false;
 
-        // Historial de Reproducción (Fix de Botón Retroceder)
+        // Historial de Reproducción (Fix de Botón Retroceder + penalización de no-repetición)
         let playedHistoryStack = [];
         let playedHistoryIndex = -1;
+
+        // Registra una canción como "reproducida". DEBE llamarse tanto en el corte duro
+        // (selectAndPlayTrack) como en el swap del crossfade (triggerTransition); si no,
+        // el historial se congela y el motor de no-repetición forma bucles.
+        function recordPlayed(songId) {
+            if (playedHistoryIndex === -1 || playedHistoryStack[playedHistoryIndex] !== songId) {
+                playedHistoryStack = playedHistoryStack.slice(0, playedHistoryIndex + 1);
+                playedHistoryStack.push(songId);
+                playedHistoryIndex = playedHistoryStack.length - 1;
+            }
+        }
 
         const playBtn = document.getElementById('play-btn');
         const prevBtn = document.getElementById('prev-btn');
@@ -1100,12 +1111,7 @@
 
         // --- Reproducción y Control de Historial ---
         function selectAndPlayTrack(song) {
-            // Guardar en la pila de historial para el botón retroceder
-            if (playedHistoryIndex === -1 || playedHistoryStack[playedHistoryIndex] !== song.id) {
-                playedHistoryStack = playedHistoryStack.slice(0, playedHistoryIndex + 1);
-                playedHistoryStack.push(song.id);
-                playedHistoryIndex = playedHistoryStack.length - 1;
-            }
+            recordPlayed(song.id);   // pila de historial (botón retroceder + no-repetición)
 
             if (playbackMode === 'hifi') { HiFi.play(song); return; }
             initAudioGraph();
@@ -1579,6 +1585,7 @@
                     const temp = activeDeck; activeDeck = inactiveDeck; inactiveDeck = temp;
 
                     currentSong = nextSong;
+                    recordPlayed(currentSong.id);   // registrar en el historial (evita bucles)
                     songStartedAt = Date.now();
                     updateNowPlaying(currentSong);
                     nextSong = await selectSmartNextSong(currentSong);
