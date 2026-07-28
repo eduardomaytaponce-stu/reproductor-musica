@@ -264,7 +264,7 @@ def list_songs():
         SELECT id, filepath, bpm, duration, 
                intro_rms, intro_chroma, intro_spectral_centroid, intro_beats,
                outro_rms, outro_chroma, outro_spectral_centroid, outro_beats,
-               transition_points
+               transition_points, sections, user_cues
         FROM songs
     """)
     rows = cursor.fetchall()
@@ -301,7 +301,12 @@ def list_songs():
                 "spectral_centroid": json.loads(r["outro_spectral_centroid"]) if r["outro_spectral_centroid"] else [],
                 "beats": json.loads(r["outro_beats"]) if r["outro_beats"] else []
             },
-            "transition_points": transition_points
+            "transition_points": transition_points,
+            # Secciones con bpm_local + arousal (para proteger coros y, más adelante,
+            # entrar por la sección que mejor casa con el BPM objetivo de la playlist).
+            "sections": (json.loads(r["sections"]) if r["sections"] else []),
+            # Cue points del usuario ("minuto vital"): [{"t","label","marginSec","segment"}]
+            "user_cues": (json.loads(r["user_cues"]) if r["user_cues"] else []),
         })
     return songs_list
 

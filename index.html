@@ -1187,19 +1187,56 @@
 
 
 
-        // Punto de salida "enérgico" de una canción según sus vectores/cue points DSP.
-        // El modo Pro transiciona aquí (por comunicación de vectores), sin esperar al final.
+        // ===========================================================
+        //  REGIONES PROTEGIDAS ("no cortar aquí")
+        //  Un coro/clímax o un cue de usuario ("minuto vital") DEBE sonar entero:
+        //  la mezcla nunca se dispara dentro de estas ventanas.
+        // ===========================================================
+        const AROUSAL_PROTECT_FLOOR = 0.30;   // arousal mínimo absoluto para ser "clímax"
+        const AROUSAL_PROTECT_REL   = 0.80;   // …o ≥ 80% del arousal máximo de ESA canción
+
+        function _isIntroSection(s, total) {
+            return (s.t_start || 0) < Math.min(20, total * 0.10);   // el intro no se protege como salida
+        }
+
+        function protectedRegions(song) {
+            const total = (song && song.duration) ? song.duration : 0;
+            const regions = [];
+            // 1. Cue points del usuario: ventana ±margen (por defecto 8s)
+            (song.user_cues || []).forEach(c => {
+                if (typeof c.t === 'number') {
+                    const m = (c.marginSec != null ? c.marginSec : 8);
+                    regions.push([Math.max(0, c.t - m), c.t + m]);
+                }
+            });
+            // 2. Secciones "clímax" (coros/outros energéticos), umbral RELATIVO a la canción
+            //    (The Chain tiene arousal moderado ~0.33 pero su parte del 3:11 igual se protege).
+            const secs = (song.sections || []).filter(s => !_isIntroSection(s, total));
+            if (secs.length) {
+                const maxA = Math.max(...secs.map(s => s.arousal || 0), 0.001);
+                const thr = Math.max(AROUSAL_PROTECT_FLOOR, AROUSAL_PROTECT_REL * maxA);
+                secs.forEach(s => { if ((s.arousal || 0) >= thr) regions.push([s.t_start, s.t_end]); });
+            }
+            return regions;
+        }
+        // Ventana con fin exclusivo: en t == fin ya NO estamos dentro (permite salir justo al acabar).
+        function isInsideProtected(song, t) {
+            return protectedRegions(song).some(([a, b]) => t >= a && t < b);
+        }
+        function lastProtectedEnd(song) {
+            let e = 0; protectedRegions(song).forEach(([a, b]) => { if (b > e) e = b; }); return e;
+        }
+
+        // Punto donde se dispara la salida: el outro natural, pero SIEMPRE después del
+        // último clímax/cue, para que el coro (o el minuto vital) suene completo.
         function exitTriggerTime(song) {
             const total = (song && song.duration) ? song.duration : 0;
-            const pts = (song && song.transition_points) || [];
             if (total <= 30) return Math.max(0, total - 5);
-            const tail = pts.filter(p => (p.clase === 'energico' || (typeof p.clase === 'string' && p.clase.startsWith('nivel_') && parseInt(p.clase.split('_')[1]) >= 6))
-                                      && p.tipo !== 'outro'
-                                      && p.timestamp_seg > total * 0.7
-                                      && p.timestamp_seg < total - 8);
-            if (tail.length) return Math.max(...tail.map(p => p.timestamp_seg));
+            const pts = (song && song.transition_points) || [];
             const o = pts.find(p => p.tipo === 'outro');
-            return (o && o.timestamp_seg) ? o.timestamp_seg : total - 15;
+            let base = (o && o.timestamp_seg) ? o.timestamp_seg : total - 15;
+            base = Math.max(base, lastProtectedEnd(song));      // no cortar el clímax/cue
+            return Math.min(Math.max(base, total * 0.5), total - 2);
         }
 
         // --- Barras de Progreso + Auto-mezcla ---
@@ -1217,17 +1254,18 @@
             if (total > 30 && !mixLock && nextSong) {
                 let trigger;
                 if (transitionMode === 'pro') {
-                    // PRO: transiciona por comunicación de vectores DSP, sin exigir tiempo mínimo.
+                    // PRO: sale tras el último clímax/cue (respeta coros y el minuto vital).
                     trigger = exitTriggerTime(currentSong);
                 } else {
-                    // NATIVO: respeta un mínimo de reproducción y usa el outro natural.
+                    // NATIVO: mínimo de reproducción + outro natural, pero tampoco corta coros.
                     if ((Date.now() - songStartedAt) / 1000 < MIN_PLAY_NATIVO) return;
                     let outroTime = total - 15;
                     const outroPt = (currentSong.transition_points || []).find(pt => pt.tipo === 'outro');
                     if (outroPt && outroPt.timestamp_seg) outroTime = outroPt.timestamp_seg;
-                    trigger = outroTime;
+                    trigger = Math.max(outroTime, lastProtectedEnd(currentSong));
                 }
-                if (current >= trigger) triggerTransition();
+                // Belt-and-suspenders: nunca disparar DENTRO de un coro/cue protegido.
+                if (current >= trigger && !isInsideProtected(currentSong, current)) triggerTransition();
             }
         }, 250);
 
