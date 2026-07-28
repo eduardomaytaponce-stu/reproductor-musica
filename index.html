@@ -494,6 +494,45 @@
         }
         .add-menu-item:hover { background: rgba(192, 132, 252, 0.18); color: var(--texto-titulo); }
         .add-menu-item.nueva { color: var(--crema); font-weight: 600; border-bottom: 1px solid var(--glass-border); margin-bottom: 4px; }
+
+        /* ===== Panel "Reproduciendo ahora" (maximizable, persistente) ===== */
+        .bar-left { cursor: pointer; }
+        #now-playing-panel {
+            position: fixed; left: 50%; bottom: 94px;
+            transform: translateX(-50%) translateY(120%);
+            width: min(720px, calc(100vw - 40px)); max-height: 72vh;
+            background: rgba(30, 27, 46, 0.97); border: 1px solid var(--glass-border);
+            border-radius: 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+            z-index: 1500; display: flex; flex-direction: column; overflow: hidden;
+            opacity: 0; pointer-events: none;
+            transition: transform 0.35s cubic-bezier(.22,.61,.36,1), opacity 0.3s ease;
+        }
+        #now-playing-panel.open { transform: translateX(-50%) translateY(0); opacity: 1; pointer-events: auto; }
+        .np-header { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--glass-border); }
+        .np-cover { width: 64px; height: 64px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+                    background: radial-gradient(circle at 30% 30%, var(--lavanda), #4c1d95); }
+        .np-cover > i { width: 16px; height: 16px; border-radius: 50%; background: rgba(15,23,42,0.9); display: block; }
+        .np-info { flex: 1; min-width: 0; }
+        .np-title { font-family: 'Playfair Display', serif; font-size: 1.15rem; color: var(--texto-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .np-author { font-size: 0.8rem; color: var(--texto-tenue); }
+        .np-bpm { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--lavanda); margin-top: 3px; }
+        .np-min-btn { background: rgba(248,250,252,0.1); border: none; color: var(--texto-titulo); width: 32px; height: 32px; border-radius: 10px; cursor: pointer; font-size: 1rem; flex-shrink: 0; }
+        .np-body { padding: 16px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        .np-sec-title { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--lavanda); margin-top: 4px; }
+        .np-section-row { display: grid; grid-template-columns: 96px 1fr 78px; gap: 10px; align-items: center; padding: 9px 12px; background: rgba(248,250,252,0.03); border-radius: 10px; }
+        .np-section-row.hot { border: 1px solid rgba(253,230,138,0.35); background: rgba(253,230,138,0.06); }
+        .np-sec-time { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--texto-tenue); }
+        .np-sec-bar { height: 6px; border-radius: 4px; background: rgba(248,250,252,0.08); overflow: hidden; }
+        .np-sec-bar > i { display: block; height: 100%; background: linear-gradient(90deg, var(--lavanda), #fde68a); }
+        .np-sec-bpm { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--crema); text-align: right; }
+        .np-chip { display: inline-block; font-size: 0.58rem; padding: 2px 7px; border-radius: 20px; margin-left: 6px; font-weight: 700; vertical-align: middle; }
+        .np-chip.suave { background: rgba(96,165,250,0.2); color: #93c5fd; }
+        .np-chip.moderado { background: rgba(192,132,252,0.2); color: #e9d5ff; }
+        .np-chip.energico { background: rgba(253,230,138,0.25); color: #fde68a; }
+        .np-cue-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: rgba(248,250,252,0.03); border-radius: 10px; font-size: 0.8rem; color: var(--texto-tecnico); }
+        .np-cue-del { background: transparent; border: none; color: var(--texto-tenue); cursor: pointer; font-size: 0.9rem; }
+        .np-cue-del:hover { color: #f87171; }
+        .np-empty { font-size: 0.78rem; color: var(--texto-tenue); padding: 6px 2px; }
     </style>
 </head>
 <body>
@@ -645,6 +684,26 @@
             </select>
             <button class="mode-pill" id="transition-mode-toggle" title="Nativo: cada canción suena un mínimo (~20s). Pro: transiciones puente por vectores DSP, sin respetar la duración.">Nativo</button>
             <button class="btn btn-neon" id="force-mix-btn" style="font-size:0.7rem; padding:6px 12px;">Mezclar</button>
+        </div>
+    </div>
+
+    <!-- Panel "Reproduciendo ahora": secciones (BPM por parte) + cue points. Persistente. -->
+    <div id="now-playing-panel">
+        <div class="np-header">
+            <div class="np-cover"><i></i></div>
+            <div class="np-info">
+                <div class="np-title" id="np-title">—</div>
+                <div class="np-author" id="np-author">—</div>
+                <div class="np-bpm" id="np-bpm">— BPM</div>
+            </div>
+            <button class="np-min-btn" id="np-minimize" title="Minimizar">▁</button>
+        </div>
+        <div class="np-body">
+            <div class="np-sec-title">🎚️ Secciones (BPM por parte)</div>
+            <div id="np-sections"></div>
+            <button class="btn btn-neon" id="np-mark-cue" style="margin-top:4px;">📍 Marcar minuto vital (posición actual)</button>
+            <div class="np-sec-title">📍 Cue points guardados</div>
+            <div id="np-cues"></div>
         </div>
     </div>
 
@@ -802,6 +861,133 @@
             currentBpmEl.textContent = song.bpm ? Math.round(song.bpm) : '-';
             const ext = (song.title && song.title.includes('.')) ? song.title.split('.').pop().toUpperCase() : 'FLAC';
             currentFormatEl.textContent = ext;
+            if (nowPanelOpen) renderNowPlaying(song);   // mantener el panel al día si está abierto
+        }
+
+        // ===========================================================
+        //  Panel "Reproduciendo ahora": secciones (BPM por parte) + cue points
+        // ===========================================================
+        let nowPanelOpen = false;
+        const nowPanel = document.getElementById('now-playing-panel');
+        const npTitleEl = document.getElementById('np-title');
+        const npAuthorEl = document.getElementById('np-author');
+        const npBpmEl = document.getElementById('np-bpm');
+        const npSectionsEl = document.getElementById('np-sections');
+        const npCuesEl = document.getElementById('np-cues');
+
+        function currentPlaybackTime() {
+            if (playbackMode === 'hifi' && typeof HiFi !== 'undefined') return HiFi.timePos || 0;
+            return (activeDeck && activeDeck.audio) ? activeDeck.audio.currentTime : 0;
+        }
+
+        function moodChip(arousal, maxArousal) {
+            const rel = maxArousal > 0 ? arousal / maxArousal : 0;
+            if (rel >= 0.80) return '<span class="np-chip energico">Energético</span>';
+            if (rel >= 0.50) return '<span class="np-chip moderado">Moderado</span>';
+            return '<span class="np-chip suave">Suave</span>';
+        }
+
+        function renderNowPlaying(song) {
+            if (!song) return;
+            const nm = splitTitle(song.title);
+            npTitleEl.textContent = nm.title;
+            npAuthorEl.textContent = nm.author || 'Desconocido';
+
+            const allSecs = song.sections || [];
+            const withBpm = allSecs.filter(s => (s.bpm_local || 0) > 0);
+            // Rango de BPM entre secciones (lo que en el celular ves como rango, no un solo BPM)
+            if (withBpm.length) {
+                const bpms = withBpm.map(s => Math.round(s.bpm_local));
+                const lo = Math.min(...bpms), hi = Math.max(...bpms);
+                npBpmEl.textContent = (lo === hi) ? `${lo} BPM` : `${lo}–${hi} BPM · rango por sección`;
+            } else {
+                npBpmEl.textContent = song.bpm ? `${Math.round(song.bpm)} BPM` : '— BPM';
+            }
+
+            if (!allSecs.length) {
+                npSectionsEl.innerHTML = '<div class="np-empty">Esta canción no tiene secciones analizadas.</div>';
+            } else {
+                const maxA = Math.max(...allSecs.map(s => s.arousal || 0), 0.001);
+                const regions = protectedRegions(song);
+                const isHot = (s) => regions.some(([a, b]) => s.t_start >= a && s.t_start < b);
+                npSectionsEl.innerHTML = allSecs.map(s => {
+                    const bpm = (s.bpm_local || 0) > 0 ? Math.round(s.bpm_local) : '—';
+                    const ar = s.arousal || 0;
+                    const pct = Math.round((maxA > 0 ? ar / maxA : 0) * 100);
+                    return `
+                        <div class="np-section-row ${isHot(s) ? 'hot' : ''}">
+                            <span class="np-sec-time">${formatTime(s.t_start)}–${formatTime(s.t_end)}</span>
+                            <div>
+                                <div class="np-sec-bar"><i style="width:${pct}%"></i></div>
+                                <div style="margin-top:5px;">${moodChip(ar, maxA)}${isHot(s) ? '<span class="np-chip energico">🔒 protegida</span>' : ''}</div>
+                            </div>
+                            <span class="np-sec-bpm">${bpm}${bpm !== '—' ? ' BPM' : ''}</span>
+                        </div>`;
+                }).join('');
+            }
+            renderCues(song);
+        }
+
+        function renderCues(song) {
+            const cues = song.user_cues || [];
+            if (!cues.length) {
+                npCuesEl.innerHTML = '<div class="np-empty">Sin cue points. Marca el minuto vital con el botón de arriba.</div>';
+                return;
+            }
+            npCuesEl.innerHTML = cues.map(c => `
+                <div class="np-cue-row">
+                    <span>📍 ${formatTime(c.t)} · <strong>${c.label || 'Cue'}</strong> <span style="color:var(--texto-tenue)">(±${Math.round(c.marginSec || 8)}s protegido)</span></span>
+                    <button class="np-cue-del" data-t="${c.t}" title="Eliminar">✕</button>
+                </div>`).join('');
+            npCuesEl.querySelectorAll('.np-cue-del').forEach(btn => {
+                btn.onclick = () => deleteCue(currentSong, parseFloat(btn.dataset.t));
+            });
+        }
+
+        function openNowPlaying() {
+            if (!currentSong) { toast('Reproduce o selecciona una pista primero.'); return; }
+            nowPanelOpen = true;
+            nowPanel.classList.add('open');
+            renderNowPlaying(currentSong);
+        }
+        function closeNowPlaying() { nowPanelOpen = false; nowPanel.classList.remove('open'); }
+
+        // Clic en el recuadro (carátula + nombre) alterna agrandar/minimizar el panel
+        document.querySelector('.bar-left').addEventListener('click', () => {
+            nowPanelOpen ? closeNowPlaying() : openNowPlaying();
+        });
+        document.getElementById('np-minimize').addEventListener('click', (e) => { e.stopPropagation(); closeNowPlaying(); });
+
+        // Marcar cue ("minuto vital") en la posición actual de reproducción
+        document.getElementById('np-mark-cue').addEventListener('click', async () => {
+            if (!currentSong) return;
+            const t = currentPlaybackTime();
+            try {
+                const res = await fetch(`/api/songs/${currentSong.id}/cues`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ t, label: 'Minuto vital', marginSec: 8.0 })
+                });
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                currentSong.user_cues = data.user_cues;
+                const inList = songs.find(s => s.id === currentSong.id);
+                if (inList) inList.user_cues = data.user_cues;   // la protección lo aplica de inmediato
+                renderNowPlaying(currentSong);
+                toast(`📍 Minuto vital marcado en ${formatTime(t)}`);
+            } catch (e) { toast('No se pudo guardar el cue.'); }
+        });
+
+        async function deleteCue(song, t) {
+            if (!song) return;
+            try {
+                const res = await fetch(`/api/songs/${song.id}/cues?t=${encodeURIComponent(t)}`, { method: 'DELETE' });
+                if (!res.ok) return;
+                const data = await res.json();
+                song.user_cues = data.user_cues;
+                const inList = songs.find(s => s.id === song.id);
+                if (inList) inList.user_cues = data.user_cues;
+                renderNowPlaying(song);
+            } catch (e) {}
         }
 
         // --- Cargar y Renderizar Biblioteca ---
@@ -1512,7 +1698,7 @@
                         <span class="playlist-count">${(p.song_ids||[]).length} ♪</span>
                     </div>
                 `;
-                card.onclick = () => renderActivePlaylistView(p);
+                card.onclick = () => { closeNowPlaying(); renderActivePlaylistView(p); };
                 plListEl.appendChild(card);
             });
         }

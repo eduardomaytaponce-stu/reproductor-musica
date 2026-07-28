@@ -196,6 +196,12 @@ class HiFiPlayRequest(BaseModel):
 class HiFiSeekRequest(BaseModel):
     seconds: float
 
+class CueRequest(BaseModel):
+    t: float                       # segundo exacto del "minuto vital"
+    label: str = "Minuto vital"
+    marginSec: float = 8.0         # ±ventana protegida: la mezcla no dispara aquí
+    segment: int | None = None
+
 # --------------------------------------------------------------------------- #
 # Motor de reproducción BIT-PERFECT (mpv -> ALSA exclusivo en el DAC)
 # Singleton perezoso: una sola instancia de mpv viva, controlada por IPC.
@@ -309,6 +315,58 @@ def list_songs():
             "user_cues": (json.loads(r["user_cues"]) if r["user_cues"] else []),
         })
     return songs_list
+
+def _load_cues(conn, song_id):
+    row = conn.execute("SELECT user_cues FROM songs WHERE id = ?", (song_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Canción id={song_id} no encontrada")
+    try:
+        return json.loads(row[0]) if row[0] else []
+    except Exception:
+        return []
+
+@app.get("/api/songs/{song_id}/cues")
+def get_cues(song_id: int):
+    conn = sqlite3.connect(DB_NAME)
+    try:
+        return {"user_cues": _load_cues(conn, song_id)}
+    finally:
+        conn.close()
+
+@app.post("/api/songs/{song_id}/cues")
+def add_cue(song_id: int, req: CueRequest):
+    """Añade un cue point ('minuto vital') a la canción y lo persiste en la BD."""
+    conn = sqlite3.connect(DB_NAME)
+    try:
+        cues = _load_cues(conn, song_id)
+        cues.append({
+            "t": round(float(req.t), 2),
+            "label": req.label,
+            "marginSec": float(req.marginSec),
+            "segment": req.segment,
+        })
+        cues.sort(key=lambda c: c.get("t", 0.0))
+        conn.execute("UPDATE songs SET user_cues = ? WHERE id = ?", (json.dumps(cues), song_id))
+        conn.commit()
+        return {"user_cues": cues}
+    finally:
+        conn.close()
+
+@app.delete("/api/songs/{song_id}/cues")
+def delete_cue(song_id: int, t: float):
+    """Elimina el cue más cercano al segundo `t` (tolerancia 1.5s)."""
+    conn = sqlite3.connect(DB_NAME)
+    try:
+        cues = _load_cues(conn, song_id)
+        if cues:
+            closest = min(cues, key=lambda c: abs(c.get("t", 0.0) - t))
+            if abs(closest.get("t", 0.0) - t) <= 1.5:
+                cues = [c for c in cues if c is not closest]
+                conn.execute("UPDATE songs SET user_cues = ? WHERE id = ?", (json.dumps(cues), song_id))
+                conn.commit()
+        return {"user_cues": cues}
+    finally:
+        conn.close()
 
 @app.get("/api/stream/{song_id}")
 def stream_song(song_id: int, request: Request):
