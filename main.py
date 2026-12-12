@@ -7,7 +7,8 @@ import time
 import threading
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse, FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from tempo_range import part_bpm, restrict_pool
 
 app = FastAPI(title="Intelligent FLAC Player")
 DB_NAME = "music_library.db"
@@ -190,8 +191,10 @@ class OnlineRecommendationRequest(BaseModel):
 
 class HiFiPlayRequest(BaseModel):
     song_id: int
-    crossfade: float = 0.0     # segundos de fundido; 0 = corte/selección directa
-    entry_offset: float = 0.0  # segundos donde ENTRA la pista (sección enérgica)
+    crossfade: float = 0.0         # segundos de fundido; 0 = corte/selección directa
+    entry_offset: float = 0.0      # segundos donde ENTRA la pista (sección enérgica)
+    spectral_handover: bool = True # Bass Swap LR4 complementario durante el fundido
+    handover_fc: float = 130.0     # Frecuencia de corte adaptativa (Hz)
 
 class HiFiSeekRequest(BaseModel):
     seconds: float
@@ -314,7 +317,14 @@ def list_songs():
             # Cue points del usuario ("minuto vital"): [{"t","label","marginSec","segment"}]
             "user_cues": (json.loads(r["user_cues"]) if r["user_cues"] else []),
         })
+        # Tempo de la parte que suena: decide si entra en el rango de una playlist.
+        s = songs_list[-1]
+        s["part_bpm"] = part_bpm(s["bpm"], s["sections"], s["user_cues"], s["duration"])
     return songs_list
+
+def _song_part_bpm(conn, song_id, cues):
+    row = conn.execute("SELECT bpm, sections, duration FROM songs WHERE id = ?", (song_id,)).fetchone()
+    return part_bpm(row[0], json.loads(row[1]) if row[1] else [], cues, row[2])
 
 def _load_cues(conn, song_id):
     row = conn.execute("SELECT user_cues FROM songs WHERE id = ?", (song_id,)).fetchone()
@@ -348,7 +358,7 @@ def add_cue(song_id: int, req: CueRequest):
         cues.sort(key=lambda c: c.get("t", 0.0))
         conn.execute("UPDATE songs SET user_cues = ? WHERE id = ?", (json.dumps(cues), song_id))
         conn.commit()
-        return {"user_cues": cues}
+        return {"user_cues": cues, "part_bpm": _song_part_bpm(conn, song_id, cues)}
     finally:
         conn.close()
 
@@ -364,7 +374,7 @@ def delete_cue(song_id: int, t: float):
                 cues = [c for c in cues if c is not closest]
                 conn.execute("UPDATE songs SET user_cues = ? WHERE id = ?", (json.dumps(cues), song_id))
                 conn.commit()
-        return {"user_cues": cues}
+        return {"user_cues": cues, "part_bpm": _song_part_bpm(conn, song_id, cues)}
     finally:
         conn.close()
 
@@ -426,9 +436,16 @@ def hifi_play(req: HiFiPlayRequest):
         raise HTTPException(status_code=404, detail=f"Archivo no encontrado: {filepath}")
     try:
         engine = get_hifi_engine()
-        engine.load(filepath, crossfade=req.crossfade, entry_offset=req.entry_offset)
+        engine.load(
+            filepath,
+            crossfade=req.crossfade,
+            entry_offset=req.entry_offset,
+            spectral_handover=req.spectral_handover,
+            fc_hz=req.handover_fc,
+        )
         return {"status": "playing", "song_id": req.song_id,
-                "crossfade": req.crossfade, "entry_offset": req.entry_offset}
+                "crossfade": req.crossfade, "entry_offset": req.entry_offset,
+                "spectral_handover": req.spectral_handover, "handover_fc": req.handover_fc}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Motor Hi-Fi: {e}")
 
@@ -466,7 +483,7 @@ def hifi_status():
         "samplerate_nativo": decoded.get("samplerate"),
         "samplerate_dac": output.get("samplerate"),
         "formato_dac": output.get("format"),
-        "bit_perfect": bool(output.get("samplerate")
+        "bit_perfect": bool(chain.get("exclusive") and output.get("samplerate")
                             and decoded.get("samplerate") == output.get("samplerate")),
         "exclusivo": chain.get("exclusive"),
     }
@@ -500,12 +517,14 @@ def get_smart_next_song(req: SmartNextRequest):
         raise HTTPException(status_code=404, detail="No songs found")
 
     # Si se proporcionó un playlist_id, consultar los song_ids directamente de la DB para garantizar frescura
+    target_bpm = None
     if req.playlist_id:
         _ensure_playlists_table()
         conn = sqlite3.connect(DB_NAME)
-        row = conn.execute("SELECT song_ids FROM playlists WHERE id = ?", (req.playlist_id,)).fetchone()
+        row = conn.execute("SELECT song_ids, target_bpm FROM playlists WHERE id = ?", (req.playlist_id,)).fetchone()
         conn.close()
         if row:
+            target_bpm = row[1]
             try:
                 db_song_ids = json.loads(row[0])
                 if db_song_ids:
@@ -525,9 +544,14 @@ def get_smart_next_song(req: SmartNextRequest):
     if not current:
         current = next((s for s in songs if s["id"] == req.current_song_id), pool[0])
 
+    # Con BPM objetivo solo compiten las canciones cuya parte que suena está en rango
+    # (también en modo aleatorio).
+    list_size = len(pool)
+    pool = restrict_pool(pool, current["id"], target_bpm, lambda s: s["part_bpm"])
+
     # Limitar la memoria del historial proporcionalmente al 27% del tamaño de la lista/pool
     pool_size = len(pool)
-    history_limit = max(1, min(pool_size - 1, int(round(pool_size * 0.27)))) if pool_size > 1 else 0
+    history_limit = max(1, min(pool_size - 1, int(round(list_size * 0.27)))) if pool_size > 1 else 0
 
     recent_history_ids = set(req.played_history[-history_limit:]) if (req.played_history and history_limit > 0) else set()
 
@@ -824,7 +848,8 @@ def search_song(req: SearchRequest):
 class PlaylistCreate(BaseModel):
     name: str
     song_ids: list[int] = []
-    target_bpm: float | None = None   # BPM objetivo de la playlist (actividad/mood)
+    # BPM objetivo de la playlist; None = sin objetivo.
+    target_bpm: float | None = Field(default=None, ge=40, le=220)
 
 def _ensure_playlists_table():
     conn = sqlite3.connect(DB_NAME)
@@ -870,10 +895,12 @@ def update_playlist(pid: int, req: PlaylistCreate):
     """Actualiza nombre, canciones y/o BPM objetivo de una playlist."""
     _ensure_playlists_table()
     conn = sqlite3.connect(DB_NAME)
-    conn.execute("UPDATE playlists SET name = ?, song_ids = ?, target_bpm = ? WHERE id = ?",
-                 (req.name, json.dumps(req.song_ids), req.target_bpm, pid))
+    cur = conn.execute("UPDATE playlists SET name = ?, song_ids = ?, target_bpm = ? WHERE id = ?",
+                       (req.name, json.dumps(req.song_ids), req.target_bpm, pid))
     conn.commit()
     conn.close()
+    if not cur.rowcount:
+        raise HTTPException(status_code=404, detail=f"Playlist id={pid} no encontrada")
     return {"id": pid, "name": req.name, "song_ids": req.song_ids, "target_bpm": req.target_bpm}
 
 @app.delete("/api/playlists/{pid}")

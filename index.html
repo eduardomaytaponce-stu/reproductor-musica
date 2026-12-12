@@ -148,7 +148,6 @@
             position: relative;
         }
 
-        /* Media queries para adaptar sin forzar maximizar */
         @media (max-width: 1100px) {
             .app-container {
                 grid-template-columns: 260px 1fr;
@@ -160,10 +159,35 @@
         @media (max-width: 768px) {
             .app-container {
                 grid-template-columns: 1fr;
+                height: calc(100vh - 146px); /* Adjust for mini player + nav bar */
+                padding-bottom: 10px;
             }
-            .sidebar {
-                display: none !important;
+            /* Tab switching logic on mobile */
+            .app-container.show-biblioteca .center-panel,
+            .app-container.show-biblioteca .chat-panel { display: none !important; }
+            .app-container.show-biblioteca .sidebar { display: flex !important; }
+
+            .app-container.show-playlists .sidebar,
+            .app-container.show-playlists .chat-panel { display: none !important; }
+            .app-container.show-playlists .center-panel { display: flex !important; }
+
+            .sidebar { display: none !important; } /* Default state if overridden */
+
+            .spotify-player-bar {
+                bottom: 60px !important;
+                height: 70px !important;
+                padding: 10px 16px !important;
+                display: flex !important;
+                justify-content: space-between !important;
             }
+            .bar-left { flex: 1; }
+            .bar-center { flex: 0; min-width: auto; }
+            .bar-right { display: none !important; } /* Hide advanced controls on mobile mini-player */
+            
+            .audio-buttons-row { gap: 8px; }
+            .btn-circle:not(.btn-play) { display: none !important; }
+            .bar-progress-row { display: none !important; }
+            .mobile-bottom-nav { display: flex !important; }
         }
 
         .glass-panel {
@@ -495,6 +519,37 @@
         .add-menu-item:hover { background: rgba(192, 132, 252, 0.18); color: var(--texto-titulo); }
         .add-menu-item.nueva { color: var(--crema); font-weight: 600; border-bottom: 1px solid var(--glass-border); margin-bottom: 4px; }
 
+        /* Mobile Bottom Nav */
+        .mobile-bottom-nav {
+            display: none;
+            position: fixed;
+            bottom: 0; left: 0; right: 0;
+            height: 60px;
+            background: rgba(15, 23, 42, 0.98);
+            border-top: 1px solid var(--glass-border);
+            z-index: 2000;
+            justify-content: space-around;
+            align-items: center;
+        }
+        .mobile-nav-item {
+            color: var(--texto-tenue);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.65rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            padding: 8px;
+            flex: 1;
+        }
+        .mobile-nav-item.active {
+            color: var(--lavanda);
+        }
+        .mobile-nav-icon {
+            font-size: 1.3rem;
+        }
+
         /* ===== Panel "Reproduciendo ahora" (maximizable, persistente) ===== */
         .bar-left { cursor: pointer; }
         #now-playing-panel {
@@ -549,7 +604,7 @@
     <canvas id="canvas-visualizer"></canvas>
     <div id="beat-flash"></div>
 
-    <div class="app-container">
+    <div class="app-container show-biblioteca" id="main-app-container">
 
         <!-- LEFT PANEL: MUSIC LIBRARY & PLAYLISTS -->
         <div class="glass-panel sidebar">
@@ -594,9 +649,15 @@
                     <p id="active-pl-meta">0 canciones disponibles</p>
                 </div>
                 <div style="display:flex; gap:10px; align-items:center;">
+                    <button class="btn" id="active-pl-bpm-btn" style="display:none;" title="Fijar, editar o quitar el BPM objetivo">🎯 BPM objetivo</button>
                     <button class="btn btn-neon" id="active-pl-shuffle-btn" style="background: rgba(192, 132, 252, 0.2); color: #e9d5ff;">🔀 Reproducir Aleatorio</button>
                     <button class="btn btn-neon" id="active-pl-recommend-btn">⚡ Recomendaciones Inteligentes</button>
                 </div>
+            </div>
+
+            <div class="search-box" style="margin-bottom: 8px;">
+                <span>🔍</span>
+                <input type="text" id="playlist-search-input" placeholder="Buscar en esta lista...">
             </div>
 
             <div class="active-playlist-tracks" id="active-pl-tracks">
@@ -677,6 +738,7 @@
 
             <select class="mode-pill" id="crossfade-type" title="Tipo de mezcla / crossfade">
                 <option value="auto">Auto · DSP</option>
+                <option value="bass_swap">Bass Swap · LR4</option>
                 <option value="crossfade" selected>Crossfade</option>
                 <option value="lowpass">Barrido Filtro</option>
                 <option value="vinyl">Freno Vinilo</option>
@@ -684,6 +746,18 @@
             </select>
             <button class="mode-pill" id="transition-mode-toggle" title="Nativo: cada canción suena un mínimo (~20s). Pro: transiciones puente por vectores DSP, sin respetar la duración.">Nativo</button>
             <button class="btn btn-neon" id="force-mix-btn" style="font-size:0.7rem; padding:6px 12px;">Mezclar</button>
+        </div>
+    </div>
+
+    <!-- MOBILE BOTTOM NAV -->
+    <div class="mobile-bottom-nav">
+        <div class="mobile-nav-item active" id="nav-btn-biblioteca">
+            <span class="mobile-nav-icon">📚</span>
+            <span>Biblioteca</span>
+        </div>
+        <div class="mobile-nav-item" id="nav-btn-playlists">
+            <span class="mobile-nav-icon">🎵</span>
+            <span>Playlists</span>
         </div>
     </div>
 
@@ -696,6 +770,7 @@
                 <div class="np-author" id="np-author">—</div>
                 <div class="np-bpm" id="np-bpm">— BPM</div>
             </div>
+            <button class="mode-pill" id="np-transition-mode-toggle" title="Nativo/Pro" style="margin-right: 10px;">Nativo</button>
             <button class="np-min-btn" id="np-minimize" title="Minimizar">▁</button>
         </div>
         <div class="np-body">
@@ -726,6 +801,7 @@
                 this.source = null;
                 this.gainNode = null;
                 this.filter = null;
+                this.bassShelf = null;
                 this.audio.onended = () => {
                     handleSongEnded();
                 };
@@ -736,8 +812,13 @@
                 this.gainNode = audioCtx.createGain();
                 this.filter = audioCtx.createBiquadFilter();
                 this.filter.type = "allpass";
+                this.bassShelf = audioCtx.createBiquadFilter();
+                this.bassShelf.type = "lowshelf";
+                this.bassShelf.frequency.value = 130;
+                this.bassShelf.gain.value = 0; // 0 dB = transparente en reproducción normal
                 this.source.connect(this.filter);
-                this.filter.connect(this.gainNode);
+                this.filter.connect(this.bassShelf);
+                this.bassShelf.connect(this.gainNode);
                 this.gainNode.gain.value = 0.0;
             }
         }
@@ -846,6 +927,7 @@
         const activePlTracksEl = document.getElementById('active-pl-tracks');
         const activePlRecommendBtn = document.getElementById('active-pl-recommend-btn');
 
+        const TEMPO_TOLERANCE = 0.08;   // igual que tempo_range.py (solo para el texto "en rango")
         let playbackMode = 'dj';
         let transitionMode = 'nativo';
         const MIN_PLAY_NATIVO = 20;
@@ -981,8 +1063,9 @@
                 if (!res.ok) throw new Error();
                 const data = await res.json();
                 currentSong.user_cues = data.user_cues;
+                currentSong.part_bpm = data.part_bpm;
                 const inList = songs.find(s => s.id === currentSong.id);
-                if (inList) inList.user_cues = data.user_cues;   // la protección lo aplica de inmediato
+                if (inList) { inList.user_cues = data.user_cues; inList.part_bpm = data.part_bpm; }   // la protección lo aplica de inmediato
                 renderNowPlaying(currentSong);
                 toast(`📍 Minuto vital marcado en ${formatTime(t)}`);
             } catch (e) { toast('No se pudo guardar el cue.'); }
@@ -995,8 +1078,9 @@
                 if (!res.ok) return;
                 const data = await res.json();
                 song.user_cues = data.user_cues;
+                song.part_bpm = data.part_bpm;
                 const inList = songs.find(s => s.id === song.id);
-                if (inList) inList.user_cues = data.user_cues;
+                if (inList) { inList.user_cues = data.user_cues; inList.part_bpm = data.part_bpm; }
                 renderNowPlaying(song);
             } catch (e) {}
         }
@@ -1066,8 +1150,15 @@
                 activePlaylistId = playlist.id;
                 activePlaylistSongs = (playlist.song_ids || []).map(id => songs.find(s => s.id === id)).filter(Boolean);
                 activePlTitleEl.textContent = `📋 ${playlist.name}`;
-                activePlMetaEl.textContent = `${activePlaylistSongs.length} canciones ${playlist.target_bpm ? `· Target ${Math.round(playlist.target_bpm)} BPM` : ''}`;
+                let meta = `${activePlaylistSongs.length} canciones`;
+                if (playlist.target_bpm) {
+                    const t = playlist.target_bpm;
+                    const fit = activePlaylistSongs.filter(s => Math.abs((s.part_bpm || 0) - t) <= TEMPO_TOLERANCE * t).length;
+                    meta += ` · Target ${Math.round(t)} BPM (${Math.ceil(t * (1 - TEMPO_TOLERANCE))}–${Math.floor(t * (1 + TEMPO_TOLERANCE))}) · ${fit} en rango`;
+                }
+                activePlMetaEl.textContent = meta;
             }
+            document.getElementById('active-pl-bpm-btn').style.display = playlist ? '' : 'none';
 
             activePlTracksEl.innerHTML = '';
             if (!activePlaylistSongs.length) {
@@ -1134,7 +1225,15 @@
             }).catch(e => console.error("Error al reproducir audio:", e));
 
             renderSongs();
-            renderActivePlaylistView(activePlaylistId ? { id: activePlaylistId, name: activePlTitleEl.textContent.replace('📋 ', ''), song_ids: activePlaylistSongs.map(s=>s.id) } : null);
+            renderActivePlaylistView(playlists.find(p => p.id === activePlaylistId) || null);
+            
+            // Auto-scroll to active song in playlist
+            setTimeout(() => {
+                if (activePlTracksEl) {
+                    const activeRow = activePlTracksEl.querySelector('.track-row.active');
+                    if (activeRow) activeRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }, 100);
         }
 
         // --- Botón Retroceder Corregido (Fix stack behavior) ---
@@ -1484,9 +1583,11 @@
 
             // Punto de partida: el tipo elegido en el desplegable ('auto' = decide el backend)
             let transitionType = (activeEffect === 'auto') ? 'crossfade' : activeEffect;
-            let transitionDuration = transitionType === 'crossfade' ? 6.0
+            let transitionDuration = (transitionType === 'crossfade' || transitionType === 'bass_swap') ? 6.0
                 : (transitionType === 'lowpass' ? 4.5 : (transitionType === 'vinyl' ? 1.8 : 4.0));
             let maxGainB = currentVolume;
+            let fcCorteHz = 130.0;
+            let useBassSwap = (transitionType === 'bass_swap');
             let data = null;
 
             try {
@@ -1505,16 +1606,19 @@
                     if (activeEffect === 'auto' && data.tipo_transicion) transitionType = data.tipo_transicion;
                     if (data.parametros && data.parametros.duracion_seg) transitionDuration = data.parametros.duracion_seg;
                     if (data.parametros && data.parametros.ganancia_inicio_B) maxGainB = data.parametros.ganancia_inicio_B * currentVolume;
+                    if (data.parametros && data.parametros.fc_corte_hz) fcCorteHz = data.parametros.fc_corte_hz;
+                    if (activeEffect === 'auto' && data.parametros && data.parametros.handover_espectral) useBassSwap = true;
                     if (data.razon) {
                         const sim = data.diagnostico ? (data.diagnostico.similitud_armonica * 100).toFixed(1) : '?';
-                        appendChatBubble(`🤖 <b>DJ DSP:</b> ${data.razon}<br><i>Similitud armónica: ${sim}%</i>`, 'assistant');
+                        const fcInfo = data.parametros && data.parametros.fc_corte_hz ? ` · Bass Swap fc=${data.parametros.fc_corte_hz} Hz` : '';
+                        appendChatBubble(`🤖 <b>DJ DSP:</b> ${data.razon}<br><i>Similitud armónica: ${sim}%${fcInfo}</i>`, 'assistant');
                     }
                 }
             } catch (err) {
                 console.warn("Transición: usando parámetros por defecto (backend no disponible):", err);
             }
 
-            fadeStatusEl.textContent = 'Mezclando...';
+            fadeStatusEl.textContent = useBassSwap ? `Bass Swap (${Math.round(fcCorteHz)} Hz)...` : 'Mezclando...';
 
             // Preparar deck entrante
             inactiveDeck.audio.src = `/api/stream/${nextSong.id}`;
@@ -1528,11 +1632,42 @@
                 inactiveDeck.audio.playbackRate = 1.0;
                 activeDeck.audio.playbackRate = 1.0;
 
-                if (transitionType === 'crossfade_suave' || transitionType === 'crossfade') {
-                    activeDeck.gainNode.gain.setValueAtTime(activeDeck.gainNode.gain.value, now);
-                    activeDeck.gainNode.gain.linearRampToValueAtTime(0.0, now + transitionDuration);
-                    inactiveDeck.gainNode.gain.setValueAtTime(0.0, now);
-                    inactiveDeck.gainNode.gain.linearRampToValueAtTime(maxGainB, now + transitionDuration);
+                // Reiniciar automatización previa en filtros de bajos
+                activeDeck.bassShelf.gain.cancelScheduledValues(now);
+                inactiveDeck.bassShelf.gain.cancelScheduledValues(now);
+                activeDeck.bassShelf.frequency.setValueAtTime(fcCorteHz, now);
+                inactiveDeck.bassShelf.frequency.setValueAtTime(fcCorteHz, now);
+                activeDeck.bassShelf.gain.setValueAtTime(0, now);
+                inactiveDeck.bassShelf.gain.setValueAtTime(0, now);
+
+                if (transitionType === 'crossfade_suave' || transitionType === 'crossfade' || transitionType === 'bass_swap') {
+                    // Curvas equal-power de 32 puntos para el bus maestro
+                    const nPts = 32;
+                    const curveOut = new Float32Array(nPts);
+                    const curveIn = new Float32Array(nPts);
+                    const startGainA = activeDeck.gainNode.gain.value;
+                    for (let i = 0; i < nPts; i++) {
+                        const r = i / (nPts - 1);
+                        curveOut[i] = startGainA * Math.cos(r * Math.PI / 2);
+                        curveIn[i] = maxGainB * Math.sin(r * Math.PI / 2);
+                    }
+                    activeDeck.gainNode.gain.cancelScheduledValues(now);
+                    inactiveDeck.gainNode.gain.cancelScheduledValues(now);
+                    activeDeck.gainNode.gain.setValueCurveAtTime(curveOut, now, transitionDuration);
+                    inactiveDeck.gainNode.gain.setValueCurveAtTime(curveIn, now, transitionDuration);
+
+                    // Handover Espectral Complementario (Bass Swap en [25%, 75%] de la transición)
+                    if (useBassSwap || transitionType === 'bass_swap' || transitionType === 'crossfade_suave') {
+                        const t25 = now + transitionDuration * 0.25;
+                        const t75 = now + transitionDuration * 0.75;
+                        activeDeck.bassShelf.gain.setValueAtTime(0, now);
+                        activeDeck.bassShelf.gain.setValueAtTime(0, t25);
+                        activeDeck.bassShelf.gain.linearRampToValueAtTime(-28, t75);
+
+                        inactiveDeck.bassShelf.gain.setValueAtTime(-28, now);
+                        inactiveDeck.bassShelf.gain.setValueAtTime(-28, t25);
+                        inactiveDeck.bassShelf.gain.linearRampToValueAtTime(0, t75);
+                    }
 
                 } else if (transitionType === 'barrido_filtro' || transitionType === 'lowpass') {
                     activeDeck.filter.type = "lowpass";
@@ -1579,6 +1714,8 @@
                     activeDeck.audio.currentTime = 0;
                     activeDeck.filter.type = "allpass";
                     activeDeck.filter.frequency.value = 20000;
+                    activeDeck.bassShelf.gain.cancelScheduledValues(audioCtx.currentTime);
+                    activeDeck.bassShelf.gain.setValueAtTime(0, audioCtx.currentTime);
                     activeDeck.audio.playbackRate = 1.0;
 
                     // Intercambiar decks: el entrante pasa a ser el activo
@@ -1610,17 +1747,23 @@
         }
 
         // Interruptor Nativo <-> Pro
-        const transitionModeToggle = document.getElementById('transition-mode-toggle');
-        if (transitionModeToggle) {
-            transitionModeToggle.addEventListener('click', () => {
+        const transitionModeToggles = [
+            document.getElementById('transition-mode-toggle'),
+            document.getElementById('np-transition-mode-toggle')
+        ].filter(Boolean);
+        
+        transitionModeToggles.forEach(toggleBtn => {
+            toggleBtn.addEventListener('click', () => {
                 transitionMode = (transitionMode === 'nativo') ? 'pro' : 'nativo';
-                transitionModeToggle.textContent = (transitionMode === 'nativo') ? 'Nativo' : 'Pro';
-                transitionModeToggle.classList.toggle('pro', transitionMode === 'pro');
+                transitionModeToggles.forEach(btn => {
+                    btn.textContent = (transitionMode === 'nativo') ? 'Nativo' : 'Pro';
+                    btn.classList.toggle('pro', transitionMode === 'pro');
+                });
                 toast(transitionMode === 'pro'
                     ? 'Modo Pro: transiciones puente por vectores, sin respetar la duración.'
                     : 'Modo Nativo: cada canción suena un mínimo antes de mezclar.');
             });
-        }
+        });
 
         // Botón "Mezclar" (fuerza la transición inmediata)
         const forceMixBtn = document.getElementById('force-mix-btn');
@@ -1710,13 +1853,64 @@
                 card.innerHTML = `
                     <div class="pl-head" style="cursor:pointer">
                         <span class="playlist-name">▸ ${p.name}</span>
-                        <span class="playlist-count">${(p.song_ids||[]).length} ♪</span>
+                        <span class="playlist-count">${p.target_bpm ? '🎯' + Math.round(p.target_bpm) + ' · ' : ''}${(p.song_ids||[]).length} ♪</span>
                     </div>
                 `;
-                card.onclick = () => { closeNowPlaying(); renderActivePlaylistView(p); };
+                card.onclick = () => { closeNowPlaying(); openPlaylist(p); };
                 plListEl.appendChild(card);
             });
         }
+
+        // La playlist abierta pasa a ser la activa: la siguiente canción se vuelve a elegir.
+        async function openPlaylist(playlist) {
+            renderActivePlaylistView(playlist);
+            if (currentSong) nextSong = await selectSmartNextSong(currentSong);
+        }
+
+        async function savePlaylist(method, url, body) {
+            const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (!res.ok) throw new Error(res.status);
+            return res.json();
+        }
+
+        document.getElementById('pl-new').addEventListener('click', async () => {
+            const name = (prompt('Nombre de la nueva playlist:', '') || '').trim();
+            if (!name) return;
+            try {
+                const created = await savePlaylist('POST', '/api/playlists', { name, song_ids: [] });
+                await loadPlaylists();
+                await openPlaylist(playlists.find(p => p.id === created.id));
+                toast(`Creada «${name}». Añade canciones con ＋.`);
+            } catch (e) { toast('No se pudo crear la playlist.'); }
+        });
+
+        // Los grupos salen de umbrales de BPM, no de la percepción de nadie.
+        document.getElementById('pl-autogen').addEventListener('click', async () => {
+            try {
+                const suggested = await (await fetch('/api/playlists/suggest')).json();
+                const existing = new Set((await (await fetch('/api/playlists')).json()).map(p => p.name));
+                const missing = suggested.filter(p => !existing.has(p.name));
+                for (const p of missing) await savePlaylist('POST', '/api/playlists', p);
+                await loadPlaylists();
+                toast(missing.length ? `${missing.length} playlist(s) creadas por rangos de BPM`
+                    : suggested.length ? 'Las playlists por mood ya existen' : 'No hay canciones para agrupar');
+            } catch (e) { toast('No se pudieron generar las playlists.'); }
+        });
+
+        document.getElementById('active-pl-bpm-btn').addEventListener('click', async () => {
+            const pl = playlists.find(p => p.id === activePlaylistId);
+            if (!pl) return;
+            const answer = prompt('BPM objetivo (40–220). Déjalo vacío para quitarlo:', pl.target_bpm ? Math.round(pl.target_bpm) : '');
+            if (answer === null) return;
+            const value = answer.trim() === '' ? null : Number(answer.trim().replace(',', '.'));
+            if (value !== null && !(value >= 40 && value <= 220)) { toast('Escribe un número entre 40 y 220.'); return; }
+            try {
+                await savePlaylist('PUT', `/api/playlists/${pl.id}`, { name: pl.name, song_ids: pl.song_ids, target_bpm: value });
+                await loadPlaylists();
+                if (currentSong) nextSong = await selectSmartNextSong(currentSong);
+                toast(value === null ? 'BPM objetivo quitado' : `BPM objetivo: ${Math.round(value)}`);
+            } catch (e) { toast('No se pudo guardar el BPM objetivo.'); }
+        });
 
         // --- Menú Añadir a Playlist Flotante ---
         function closeAddMenu() { const m = document.getElementById('add-menu'); if (m) m.remove(); }
@@ -1806,13 +2000,148 @@
             setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2200);
         }
 
+        // --- Controlador Hi-Fi: el audio sale por el backend hacia el DAC ---
+        const HiFi = {
+            timePos: 0, duration: 0, isPlaying: false, _poll: null, _cutting: false, _startedAt: 0,
+
+            _post(path, body) {
+                const opt = { method: 'POST' };
+                if (body) { opt.headers = { 'Content-Type': 'application/json' }; opt.body = JSON.stringify(body); }
+                return fetch(path, opt);
+            },
+
+            async play(song, mix = {}) {
+                if (!song) return;
+                currentSong = song;
+                this._startedAt = Date.now();
+                this.timePos = mix.entry_offset || 0;
+                this.duration = song.duration || 0;
+                updateNowPlaying(song);
+                try {
+                    const r = await this._post('/api/hifi/play', { song_id: song.id, ...mix });
+                    if (!r.ok) throw new Error('play ' + r.status);
+                    this._setPlaying(true);
+                    this.startPolling();
+                    renderSongs();
+                    nextSong = await selectSmartNextSong(song);
+                } catch (e) {
+                    console.error('HiFi.play', e);
+                    fadeStatusEl.textContent = 'No se pudo reproducir en Hi-Fi';
+                }
+            },
+
+            _setPlaying(on) {
+                this.isPlaying = on;
+                playBtn.textContent = on ? '⏸' : '▶';
+                discCoverEl.classList.toggle('playing', on);
+                fadeStatusEl.textContent = on ? 'Reproduciendo (Hi-Fi)' : 'Pausado';
+            },
+
+            async togglePlay() {
+                if (!currentSong) { if (songs.length) await this.play(songs[0]); return; }
+                const on = !this.isPlaying;
+                await this._post(on ? '/api/hifi/resume' : '/api/hifi/pause');
+                this._setPlaying(on);
+            },
+
+            // Fundido con la duración, entrada y corte de graves calculados por vectores.
+            async next() {
+                if (!nextSong) nextSong = await selectSmartNextSong(currentSong);
+                const song = nextSong;
+                if (!song) return;
+                const mix = { crossfade: 6, entry_offset: 0 };
+                try {
+                    const r = await this._post('/api/transition',
+                        { song_a_id: currentSong.id, song_b_id: song.id, current_time_a: this.timePos });
+                    if (r.ok) {
+                        const p = (await r.json()).parametros || {};
+                        if (p.duracion_seg) mix.crossfade = p.duracion_seg;
+                        mix.spectral_handover = !!p.handover_espectral;
+                        if (p.fc_corte_hz) mix.handover_fc = p.fc_corte_hz;
+                    }
+                } catch (e) {}
+                recordPlayed(song.id);
+                await this.play(song, mix);
+            },
+
+            async prev() {
+                if (!currentSong) { if (songs.length) await this.play(songs[0]); return; }
+                const i = songs.findIndex(s => s.id === currentSong.id);
+                const p = songs[(i - 1 + songs.length) % songs.length];
+                if (p) await this.play(p);
+            },
+
+            async seek(pct) {
+                const total = this.duration || (currentSong && currentSong.duration) || 0;
+                await this._post('/api/hifi/seek', { seconds: pct * total });
+            },
+
+            startPolling() { if (!this._poll) this._poll = setInterval(() => this._tick(), 500); },
+            stopPolling() { if (this._poll) { clearInterval(this._poll); this._poll = null; } },
+
+            async _tick() {
+                if (playbackMode !== 'hifi' || this._cutting) return;
+                try {
+                    const s = await (await fetch('/api/hifi/status')).json();
+                    if (s.time_pos != null) this.timePos = s.time_pos;
+                    if (s.duration != null) this.duration = s.duration;
+                    const total = this.duration || (currentSong && currentSong.duration) || 0;
+                    if (total > 0) {
+                        progressBarFill.style.width = `${Math.min(100, (this.timePos / total) * 100)}%`;
+                        timeElapsedEl.textContent = formatTime(this.timePos);
+                        timeTotalEl.textContent = formatTime(total);
+                    }
+                    const a = s.audio || {};
+                    const khz = a.samplerate_dac ? `${(a.samplerate_dac / 1000).toFixed(1)} kHz` : '';
+                    deckStatusEl.textContent = s.error ? s.error
+                        : !khz ? 'Abriendo DAC…'
+                        : a.bit_perfect ? `${khz} · bit-perfect (DAC exclusivo)`
+                        : a.exclusivo ? `${khz} · remuestreado`
+                        : `${khz} · salida compartida (no bit-perfect)`;
+                    const played = (Date.now() - this._startedAt) / 1000;
+                    if (this.isPlaying && total > 30 && played >= (transitionMode === 'nativo' ? MIN_PLAY_NATIVO : 0)
+                            && this.timePos >= exitTriggerTime(currentSong)) {
+                        this._cutting = true;
+                        try { await this.next(); } finally { this._cutting = false; }
+                    }
+                } catch (e) { /* backend ocupado: se reintenta */ }
+            },
+
+            async stopEngine() {
+                this.stopPolling();
+                this.isPlaying = false;
+                try { await this._post('/api/hifi/stop'); } catch (e) {}
+            }
+        };
+
         // --- Modos HiFi / DJ ---
         const modeToggle = document.getElementById('mode-toggle');
         const modeLabel = document.getElementById('mode-label');
-        modeToggle.addEventListener('click', () => {
-            playbackMode = (playbackMode === 'hifi') ? 'dj' : 'hifi';
-            modeToggle.classList.toggle('dj', playbackMode === 'dj');
-            modeLabel.textContent = (playbackMode === 'dj') ? 'DJ · mezcla' : 'Hi-Fi · bit-perfect';
+        async function setMode(mode) {
+            if (mode === playbackMode) return;
+            playbackMode = mode;
+            const dj = (mode === 'dj');
+            modeToggle.classList.toggle('dj', dj);
+            modeLabel.textContent = dj ? 'DJ · mezcla' : 'Hi-Fi · bit-perfect';
+            // En Hi-Fi el volumen se ajusta en el DAC para no alterar las muestras.
+            const volume = document.querySelector('.volume-control');
+            if (volume) volume.style.visibility = dj ? 'visible' : 'hidden';
+            if (dj) {
+                await HiFi.stopEngine();      // libera el DAC y reactiva PipeWire
+                deckStatusEl.textContent = '';
+                isPlaying = false;
+                playBtn.textContent = '▶';
+                if (currentSong) { initAudioGraph(); await audioCtx.resume(); selectSong(currentSong); }
+            } else {
+                try { deck1.audio.pause(); deck2.audio.pause(); } catch (e) {}
+                isPlaying = false;
+                if (currentSong) await HiFi.play(currentSong);
+            }
+        }
+        modeToggle.addEventListener('click', () => setMode(playbackMode === 'hifi' ? 'dj' : 'hifi'));
+        // Al cerrar la pestaña se devuelve el DAC al sistema.
+        window.addEventListener('pagehide', () => {
+            if (playbackMode === 'hifi') navigator.sendBeacon('/api/hifi/stop');
         });
 
         // Smart Next Backend con BPM y Penalización de Historial proporcional (27%)
@@ -1907,6 +2236,43 @@
             chatMessages.appendChild(bubble);
             chatMessages.scrollTop = chatMessages.scrollHeight;
             return bubble;
+        }
+
+        // --- Búsqueda en la Playlist Activa ---
+        const playlistSearchInput = document.getElementById('playlist-search-input');
+        if (playlistSearchInput) {
+            playlistSearchInput.addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase();
+                const rows = activePlTracksEl.querySelectorAll('.track-row');
+                rows.forEach(row => {
+                    const text = row.textContent.toLowerCase();
+                    row.style.display = text.includes(term) ? '' : 'none';
+                });
+            });
+        }
+
+        // --- Navegación Móvil ---
+        const navBtnBiblioteca = document.getElementById('nav-btn-biblioteca');
+        const navBtnPlaylists = document.getElementById('nav-btn-playlists');
+        const mainAppContainer = document.getElementById('main-app-container');
+
+        if (navBtnBiblioteca && navBtnPlaylists) {
+            navBtnBiblioteca.addEventListener('click', () => {
+                mainAppContainer.className = 'app-container show-biblioteca';
+                navBtnBiblioteca.classList.add('active');
+                navBtnPlaylists.classList.remove('active');
+                
+                const bibTab = document.querySelector('.sidebar-tab[data-tab="biblioteca"]');
+                if (bibTab) bibTab.click();
+            });
+            navBtnPlaylists.addEventListener('click', () => {
+                mainAppContainer.className = 'app-container show-playlists';
+                navBtnPlaylists.classList.add('active');
+                navBtnBiblioteca.classList.remove('active');
+                
+                const plTab = document.querySelector('.sidebar-tab[data-tab="playlists"]');
+                if (plTab) plTab.click();
+            });
         }
 
         volumeFill.style.width = '80%';

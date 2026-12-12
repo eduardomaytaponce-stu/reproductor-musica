@@ -47,9 +47,9 @@ music_library.db
 - `analyzer.py` — **v2**: segmentación estructural + BPM por sección ponderado por onset + Dynamic MER simplificado + alertas de consistencia. Ver **Sección 9** para documentación completa.
 - `scan_library.py` — recorre la carpeta, salta lo ya analizado (o fuerza re-análisis con `--reanalyze-all` / `--reanalyze-db`), llama a `analyzer` y guarda en SQLite.
 - `main.py` (FastAPI) — endpoints `songs`, `stream`, `hifi/*`, `transition`, `smart_next`, `search`, `playlists`.
-- `player_engine.py` — `AplayHiFiEngine`: worker bit-perfect (soundfile→numpy→soxr→aplay), crossfade equal-power, coordina PipeWire para tomar el DAC en exclusivo.
-- `transition.py` — decisión de transición: BPM octava-aware, compatibilidad tonal (chroma), alineación de beats, cruce óptimo por RMS, y **`ordenar_cola_por_tempo()`** (encadena BPMs cercanos para evitar saltos fuerte→alegre).
-- `export_library.py` — vuelca la DB a `export/library.json` (deduplica por nombre, remapea y **ordena playlists por tempo**).
+- `player_engine.py` — `AplayHiFiEngine`: worker bit-perfect (soundfile→numpy→soxr→aplay), crossfade equal-power con **Handover Espectral LR4 (Bass Swap)**, coordina PipeWire para tomar el DAC en exclusivo.
+- `transition.py` — decisión de transición: BPM octava-aware, compatibilidad tonal (chroma), alineación de beats, cruce óptimo por RMS, **`calcular_fc_adaptativa()`** / **`aplicar_handover_espectral_lr4()`**, y **`ordenar_cola_por_tempo()`**.
+- `export_library.py` — vuelca la DB a `export/library.json` (deduplica por nombre, calcula `fc_corte_hz`, remapea y **ordena playlists por tempo**).
 - `voice_assistant.py` — asistente de voz local.
 
 ## 3. Motor de transición (`transition.py`)
@@ -68,7 +68,7 @@ music_library.db
   "moods": ["accion","energia","enfoque","relax"],
   "songs": [{
     "id": 3, "file": "Artista - Titulo.flac",
-    "title": "...", "artist": "...", "bpm": 123.0, "duration": 222.6, "mood": "energia",
+    "title": "...", "artist": "...", "bpm": 123.0, "duration": 222.6, "mood": "energia", "fc_corte_hz": 121.8,
     "cue_points": [{"t":0.0,"energia":0.31,"clase":"nivel_4","tipo":"intro"}, ...]
   }],
   "playlists": [{"name":"Combate","song_ids":[3,147],"target_bpm":140}]
@@ -76,23 +76,24 @@ music_library.db
 ```
 - `mood` por BPM: relax(<95) · enfoque(95-115) · energia(115-125) · accion(≥125).
 - cue point "enérgico" = `nivel ≥ 6`. `file` = nombre de archivo exacto (clave del emparejamiento en el app).
+- `fc_corte_hz`: frecuencia de corte adaptativa (100–200 Hz) usada por el crossover LR4 en PC y Android.
 
 ## 5. App Android "Cloud-Fi Go"
-**Ubicación del proyecto Gradle:** `/media/usuario/CIENCIA DE DATOS` (NO dentro de esta carpeta).
-`com.cloudfi.go` · Kotlin + Compose · Media3/ExoPlayer · **Room 2.8.4 vía KSP** (kapt no compila con AGP 9.2 + Kotlin 2.2.10).
+**Ubicación del proyecto Gradle:** `/media/carloseduardo/CIENCIA DE DATOS` (NO dentro de esta carpeta).
+`com.cloudfi.go` · Kotlin + Compose · Media3/ExoPlayer · **Room (v5) vía KSP** (kapt no compila con AGP 9 + Kotlin 2.2.10).
 
 **Build/install desde CLI** (no hay JAVA_HOME global; usar el JBR de Android Studio):
 ```bash
-cd "/media/usuario/CIENCIA DE DATOS"
+cd "/media/carloseduardo/CIENCIA DE DATOS"
 export JAVA_HOME="$(pwd)/android-studio/jbr"; export PATH="$JAVA_HOME/bin:$PATH"
-./gradlew :app:assembleDebug
+./gradlew :app:assembleDebug --no-configuration-cache
 ./platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 > **Gotcha:** con `configuration-cache=true`, al añadir assets nuevos `mergeDebugAssets` puede quedar UP-TO-DATE y no empaquetarlos. Forzar `:app:clean ... --no-configuration-cache` y verificar `unzip -l <apk> | grep assets`.
 
-**Lógica que reimplementa el app (mate simple, sin DSP):**
-- Importa la carpeta (SAF), empareja cada FLAC con el `library.json` (de la carpeta o el incluido) por nombre.
-- Crossfade equal-power con 2 ExoPlayer (limitado a 0 dBFS), guard anti-reentrada, mezcla simétrica A↔B continua.
+**Lógica que reimplementa el app:**
+- Importa la carpeta (SAF), empareja cada FLAC con el `library.json` (prioriza el de la carpeta; si no, usa el incluido en `app/src/main/assets/library.json`).
+- Crossfade equal-power + **Handover Espectral LR4 (Bass Swap)** en tiempo real sobre PCM (`SpectralHandoverAudioProcessor` + 2 ExoPlayer en `CrossfadePlayerManager`), guard anti-reentrada y mezcla simétrica A↔B continua.
 - **Siguiente por BPM más cercano** (octava-aware) al reproducir una canción suelta; playlists en su orden.
 - Modo actividad por acelerómetro + voz offline (`SpeechRecognizer`).
 

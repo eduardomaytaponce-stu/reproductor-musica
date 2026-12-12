@@ -77,14 +77,19 @@ class AplayHiFiEngine:
         self._pw_suspend(False)         # devolver el DAC a PipeWire (apps/juegos/DJ)
 
     # ---- API pública (compatible con el motor mpv) ----
-    def load(self, path, crossfade=0.0, entry_offset=0.0):
+    def load(self, path, crossfade=0.0, entry_offset=0.0,
+             spectral_handover=True, fc_hz=130.0):
         """
         Reproduce `path`. Si crossfade>0 y hay algo sonando, hace fundido.
         `entry_offset` (s) = punto donde ENTRA la pista (p.ej. una sección
         enérgica), en vez de su intro.
+        `spectral_handover` activa el Bass Swap complementario LR4 a `fc_hz`.
         """
         with self._lock:
-            self._req = ('load', path, float(crossfade), float(entry_offset))
+            self._req = (
+                'load', path, float(crossfade), float(entry_offset),
+                bool(spectral_handover), float(fc_hz),
+            )
         self._paused.clear()
 
     def pause(self):
@@ -135,11 +140,11 @@ class AplayHiFiEngine:
         self._pw_suspended = bool(suspend)
 
     # ---- aplay (salida ALSA hw: directa = bit-perfect exclusivo) ----
-    def _spawn_aplay(self, rate, ch):
+    def _spawn_aplay(self, rate, ch, device=None):
         # Búfer amplio (1.5 s): da margen para el resample del fundido entre
         # frecuencias distintas (44.1k↔48k) sin underrun -> elimina micropausas.
         return subprocess.Popen(
-            ['aplay', '-D', self.device, '-f', 'S32_LE',
+            ['aplay', '-D', device or self.device, '-f', 'S32_LE',
              '-r', str(rate), '-c', str(ch), '--buffer-time=1500000', '-q', '-'],
             stdin=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
@@ -147,6 +152,7 @@ class AplayHiFiEngine:
     def _open_aplay(self, rate, ch):
         self._close_aplay()
         self._err = None
+        self._shared = False
         # Reapertura RÁPIDA: si ya somos dueños del DAC (PipeWire suspendido), reabrir
         # NO necesita re-suspender ni esperar 0.4s -> casi sin hueco al cambiar de rate
         # entre canciones. Esto elimina el silencio en transiciones de distinta frecuencia.
@@ -171,8 +177,17 @@ class AplayHiFiEngine:
                 return
             try: ap.kill()
             except Exception: pass
-        # No se pudo tras varios intentos
-        self._err = "DAC ocupado: cierra la app que lo use (o reproduce de nuevo en unos segundos)."
+        # Sin acceso exclusivo (DAC ocupado o desconectado): salida compartida del
+        # sistema. Suena junto a otras apps, pero ya NO es bit-perfect.
+        self._pw_suspend(False)
+        ap = self._spawn_aplay(rate, ch, device='default')
+        time.sleep(0.15)
+        if ap.poll() is None:
+            self._aplay = ap
+            self._aplay_rate, self._aplay_ch = rate, ch
+            self._shared = True
+            return
+        self._err = "No se pudo abrir ninguna salida de audio."
         self._aplay = None
         self._aplay_rate = None
 
@@ -237,7 +252,7 @@ class AplayHiFiEngine:
                     resampler = None; rs_key = None
                     continue
                 if req[0] == 'load':
-                    _, path, xf, entry = req
+                    _, path, xf, entry, handover, fc_hz = req
                     try:
                         nxt = sf.SoundFile(path)
                     except Exception as e:
@@ -246,7 +261,10 @@ class AplayHiFiEngine:
                     self._err = None
                     try:
                         if cur is not None and xf > 0:
-                            cur = self._do_crossfade(cur, nxt, xf, entry)
+                            cur = self._do_crossfade(
+                                cur, nxt, xf, entry,
+                                spectral_handover=handover, fc_hz=fc_hz,
+                            )
                         else:
                             if cur:
                                 cur.close()
@@ -335,11 +353,13 @@ class AplayHiFiEngine:
                         continue
                 self._pos = cur.tell()
 
-    def _do_crossfade(self, cur, nxt, dur, entry_offset=0.0):
-        """Fundido equal-power SIN hueco: se mezcla al rate del DAC ya abierto (= el
-        de la saliente), por lo que NO se reabre el dispositivo durante el fundido.
-        Tras el fundido, la entrante sigue a su rate NATIVO (reapertura rápida si
-        difiere). La entrante puede empezar en `entry_offset` (s) = sección enérgica."""
+    def _do_crossfade(self, cur, nxt, dur, entry_offset=0.0,
+                      spectral_handover=True, fc_hz=130.0):
+        """Fundido equal-power + Handover Espectral LR4 (Bass Swap) SIN hueco:
+        se mezcla al rate del DAC ya abierto (= el de la saliente), por lo que NO
+        se reabre el dispositivo durante el fundido. Tras el fundido, la entrante
+        sigue al rate abierto vía soxr con estado. La entrante puede empezar en
+        `entry_offset` (s) = sección enérgica."""
         rate = self._aplay_rate or cur.samplerate   # rate del DAC abierto AHORA
         if entry_offset > 0:
             try:
@@ -361,8 +381,12 @@ class AplayHiFiEngine:
                 head = librosa.resample(head.T, orig_sr=nxt.samplerate, target_sr=rate, res_type='soxr_hq').T
         m = min(len(tail), len(head))
         if m > 0 and tail.shape[1] == head.shape[1]:
-            t = np.linspace(0.0, 1.0, m)[:, None]
-            mix = tail[:m] * np.cos(t * np.pi / 2) + head[:m] * np.sin(t * np.pi / 2)
+            if spectral_handover:
+                from transition import aplicar_handover_espectral_lr4
+                mix = aplicar_handover_espectral_lr4(tail[:m], head[:m], rate, fc_hz=fc_hz)
+            else:
+                t = np.linspace(0.0, 1.0, m)[:, None]
+                mix = tail[:m] * np.cos(t * np.pi / 2) + head[:m] * np.sin(t * np.pi / 2)
             # Limitador del fundido (suma equal-power) + headroom de _to_s32 -> NO clipea.
             peak = float(np.max(np.abs(mix)))
             if peak > 0.99:
@@ -390,7 +414,7 @@ class AplayHiFiEngine:
         sr = self._cur_sr
         out = {"samplerate": self._aplay_rate, "format": "s32", "channels": self._aplay_ch} if self._aplay_rate else {}
         dec = {"samplerate": sr, "format": "s32", "channels": self._aplay_ch} if sr else {}
-        return {"decoded": dec, "output": out, "exclusive": True}
+        return {"decoded": dec, "output": out, "exclusive": not getattr(self, "_shared", False)}
 
 
 

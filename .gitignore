@@ -27,3 +27,13 @@ androidCodebase.ts
 
 # Config local de herramientas
 .claude/
+
+# Privado o no redistribuible (repo publico)
+datasets/
+tesis/
+BITACORA.md
+CLAUDE.md
+tap_tempo_*.csv
+propuestatesispdf.tex
+Template_LaTeX_2026.rar
+Reproductor_musical_*.pdf

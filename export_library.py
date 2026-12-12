@@ -18,6 +18,8 @@ import sqlite3
 import sys
 from datetime import datetime
 
+from tempo_range import tempo_sections
+
 DB_NAME = "music_library.db"
 OUT_DIR = "export"
 
@@ -77,6 +79,16 @@ def compute_macro_sections(sections_profile):
     return sorted(result, key=lambda x: x["t_start"])
 
 
+def _media_croma(frames):
+    if not frames:
+        return []
+    return [round(sum(col) / len(frames), 3) for col in zip(*frames)]
+
+
+def _media(values):
+    return round(sum(values) / len(values), 1) if values else 0.0
+
+
 def mood_por_bpm(bpm, is_audiobook=False):
     if is_audiobook or bpm <= 0:
         return "audiolibro"
@@ -111,9 +123,11 @@ def main(copy_audio=False, scan_dir=None):
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
         "SELECT id, filepath, bpm, duration, transition_points, "
-        "intro_beats, outro_beats, sections, user_cues FROM songs ORDER BY id"
+        "intro_beats, outro_beats, intro_spectral_centroid, outro_spectral_centroid, "
+        "sections, user_cues FROM songs ORDER BY id"
     ).fetchall()
     conn.close()
+    from transition import calcular_fc_adaptativa
 
     os.makedirs(OUT_DIR, exist_ok=True)
     music_dir = os.path.join(OUT_DIR, "music")
@@ -163,6 +177,9 @@ def main(copy_audio=False, scan_dir=None):
             "energia": p.get("energia"),
             "clase": p.get("clase"),
             "tipo": p.get("tipo"),
+            # Vectores del punto: croma medio (12 clases de altura) y brillo medio.
+            "croma": _media_croma(p.get("chroma")),
+            "centroide": _media(p.get("spectral_centroid")),
         } for p in tp]
 
         # Rejillas de beats (timestamps en seg) para el beatmatch del "Modo Pro" del app.
@@ -175,6 +192,9 @@ def main(copy_audio=False, scan_dir=None):
         sections_profile = json.loads(r["sections"]) if r["sections"] else []
         macro_secs = compute_macro_sections(sections_profile)
         user_cues_raw = json.loads(r["user_cues"]) if r["user_cues"] else []
+        sc_intro = json.loads(r["intro_spectral_centroid"]) if r["intro_spectral_centroid"] else []
+        sc_outro = json.loads(r["outro_spectral_centroid"]) if r["outro_spectral_centroid"] else []
+        fc_corte_hz = calcular_fc_adaptativa(sc_intro, sc_outro) if not is_audiobook else 130.0
         songs.append({
             "id": r["id"],
             "file": base,
@@ -184,11 +204,14 @@ def main(copy_audio=False, scan_dir=None):
             "duration": round(dur, 1),
             "mood": mood,
             "is_audiobook": is_audiobook,
+            "fc_corte_hz": fc_corte_hz,
             "cue_points": cues if not is_audiobook else [],
             "intro_beats": _beats(r["intro_beats"]) if not is_audiobook else [],
             "outro_beats": _beats(r["outro_beats"]) if not is_audiobook else [],
             # Secciones globales para display en la app (2-3 macro-secciones)
             "macro_sections": macro_secs,
+            # Tempo por sección, para el rango de las playlists con BPM objetivo.
+            "tempo_sections": tempo_sections(bpm, sections_profile) if not is_audiobook else [],
             # Cue points personalizados por el usuario (anclas con margen protegido)
             "user_cues": user_cues_raw,
         })

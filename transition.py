@@ -19,6 +19,7 @@ import json
 import sqlite3
 
 import numpy as np
+from scipy import signal
 
 DB_NAME = "music_library.db"
 
@@ -29,6 +30,11 @@ HOP_SEGUNDOS = 0.5
 UMBRAL_BPM_RELATIVO = 0.08   # 8 % de diferencia de tempo se considera "alineable"
 UMBRAL_ARMONICO = 0.75       # similitud coseno de chroma para considerar acordes compatibles
 UMBRAL_ARMONICO_MEDIO = 0.50  # por debajo de esto el choque de acordes es severo
+
+# Parámetros físicos para el Handover Espectral Complementario (Bass Swap LR4)
+FC_BASS_SWAP_DEFAULT_HZ = 130.0
+FC_BASS_SWAP_MIN_HZ = 100.0
+FC_BASS_SWAP_MAX_HZ = 200.0
 
 
 # --------------------------------------------------------------------------- #
@@ -161,6 +167,83 @@ def _encontrar_cruce_optimo_rms(rms_a, rms_b, dur_max):
             mejor_dur = frames_cruce * HOP_SEGUNDOS
             
     return mejor_dur
+
+
+# --------------------------------------------------------------------------- #
+# Handover Espectral Complementario (Linkwitz-Riley 4º Orden / Bass Swap)
+# --------------------------------------------------------------------------- #
+def calcular_fc_adaptativa(sc_a, sc_b=None):
+    """
+    Calcula la frecuencia de corte adaptativa f_c (Hz) para el Bass Swap LR4
+    a partir del centroide espectral de los segmentos en transición.
+    Pistas más oscuras/graves elevan f_c (hasta 200 Hz) para cubrir bajos melódicos;
+    pistas brillantes mantienen f_c en la banda sub-grave (100-130 Hz).
+    """
+    vals = []
+    for sc in (sc_a, sc_b):
+        if sc:
+            arr = np.asarray(sc, dtype=float)
+            arr = arr[np.isfinite(arr) & (arr > 0)]
+            if arr.size > 0:
+                vals.append(float(np.mean(arr)))
+    if not vals:
+        return FC_BASS_SWAP_DEFAULT_HZ
+
+    sc_mean = float(np.mean(vals))
+    fc = 120.0 + (2200.0 - sc_mean) * 0.04
+    return round(float(np.clip(fc, FC_BASS_SWAP_MIN_HZ, FC_BASS_SWAP_MAX_HZ)), 1)
+
+
+def aplicar_handover_espectral_lr4(tail, head, sr, fc_hz=FC_BASS_SWAP_DEFAULT_HZ):
+    """
+    Mezcla el outro saliente (`tail`) con el intro entrante (`head`) usando un
+    crossover Linkwitz-Riley de 4º orden (LR4, 24 dB/oct) de potencia constante.
+
+    - Medios/Agudos (> fc): fundido equal-power en toda la ventana.
+    - Bajos/Sub-graves (< fc): Bass Swap complementario en el tercio central
+      (25% -> 75%) para que ambos bombos/bajos nunca colisionen a plena potencia.
+    """
+    tail_arr = np.asarray(tail, dtype=np.float32)
+    head_arr = np.asarray(head, dtype=np.float32)
+    m = min(len(tail_arr), len(head_arr))
+    if m == 0:
+        return np.empty((0, tail_arr.shape[1] if tail_arr.ndim == 2 else 1), dtype=np.float32)
+
+    a = tail_arr[:m]
+    b = head_arr[:m]
+    t = np.linspace(0.0, 1.0, m, dtype=np.float64)
+    if a.ndim == 2:
+        t = t[:, None]
+
+    g_high_out = np.cos(t * (np.pi / 2.0))
+    g_high_in = np.sin(t * (np.pi / 2.0))
+
+    # Fallback seguro a equal-power full-band si el segmento es muy corto o fc inválida
+    if m < 64 or sr <= 0 or fc_hz <= 20.0 or fc_hz >= (sr * 0.45):
+        mix = a.astype(np.float64) * g_high_out + b.astype(np.float64) * g_high_in
+        return mix.astype(np.float32)
+
+    # LR4 = dos Butterworth de 2º orden en cascada (cálculo en float64 por estabilidad IIR)
+    sos_lp = signal.butter(2, fc_hz, btype="lowpass", fs=sr, output="sos")
+    sos_hp = signal.butter(2, fc_hz, btype="highpass", fs=sr, output="sos")
+
+    a64 = a.astype(np.float64)
+    b64 = b.astype(np.float64)
+
+    lows_a = signal.sosfilt(sos_lp, signal.sosfilt(sos_lp, a64, axis=0), axis=0)
+    highs_a = signal.sosfilt(sos_hp, signal.sosfilt(sos_hp, a64, axis=0), axis=0)
+
+    lows_b = signal.sosfilt(sos_lp, signal.sosfilt(sos_lp, b64, axis=0), axis=0)
+    highs_b = signal.sosfilt(sos_hp, signal.sosfilt(sos_hp, b64, axis=0), axis=0)
+
+    # Curva complementaria de Bass Swap centrada [0.25, 0.75] de potencia constante
+    u = np.clip((t - 0.25) / 0.50, 0.0, 1.0)
+    g_low_out = np.cos(u * (np.pi / 2.0))
+    g_low_in = np.sin(u * (np.pi / 2.0))
+
+    master_lows = (lows_a * g_low_out) + (lows_b * g_low_in)
+    master_highs = (highs_a * g_high_out) + (highs_b * g_high_in)
+    return (master_lows + master_highs).astype(np.float32)
 
 
 # --------------------------------------------------------------------------- #
@@ -342,10 +425,12 @@ def calcular_transicion_optima(intro_A, outro_B, bpm_A, bpm_B):
 
     es_crossfade = tipo == "crossfade_suave"
 
-    # Brillo tímbrico
+    # Brillo tímbrico y frecuencia de corte adaptativa para el Bass Swap LR4
     sc_a = seg_saliente.get("spectral_centroid", [])
     sc_b = seg_entrante.get("spectral_centroid", [])
     delta_brillo = round(abs(np.mean(sc_a) - np.mean(sc_b)), 1) if sc_a and sc_b else None
+    fc_corte_hz = calcular_fc_adaptativa(sc_a, sc_b)
+    handover_espectral = tipo in ("crossfade_suave", "barrido_filtro")
 
     # Normalización del volumen relativo (Loudness)
     rms_a_med = _energia_media(seg_saliente)
@@ -368,12 +453,16 @@ def calcular_transicion_optima(intro_A, outro_B, bpm_A, bpm_B):
             "relacion_armonica": relacion_armonica,
             "acordes_compatibles": bool(acordes_compatibles),
             "delta_brillo_hz": delta_brillo,
+            "fc_corte_hz": fc_corte_hz,
         },
         "parametros": {
             "duracion_seg": round(duracion, 2),
             "curva_fundido": "equal_power" if es_crossfade else "exponencial",
             "ganancia_inicio_B": round(ganancia_b, 2),
             "alinear_beats": bool(beatmatch_viable),
+            "handover_espectral": handover_espectral,
+            "fc_corte_hz": fc_corte_hz,
+            "orden_filtro": "LR4_24dB_oct" if handover_espectral else "ninguno",
         },
         "alineacion_beats": alineacion,
     }

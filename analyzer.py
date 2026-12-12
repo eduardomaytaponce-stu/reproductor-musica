@@ -370,7 +370,14 @@ def find_optimal_transition_timestamps(duration, rms_full, sections_seg, num_poi
         idx = int(np.argmax(diffs))
         points.insert(idx + 1, points[idx] + diffs[idx] / 2.0)
 
-    return [round(p, 2) for p in points[:num_points]]
+    # Si sobran candidatos se conservan siempre el comienzo y el cierre, y el resto
+    # se toma repartido a lo largo de la canción (antes se perdía el cierre).
+    if len(points) > num_points:
+        middle = points[1:-1]
+        keep = np.linspace(0, len(middle) - 1, num_points - 2).round().astype(int)
+        points = [points[0]] + [middle[i] for i in keep] + [points[-1]]
+
+    return [round(p, 2) for p in points]
 
 
 # ---------------------------------------------------------------------------

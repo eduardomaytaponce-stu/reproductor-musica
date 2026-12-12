@@ -1,0 +1,65 @@
+tipo            verdad  estimado  Acc1 Acc2 Plegado
+clicks            60.0    120.19    --   si     si
+clicks            70.0    139.67    --   si     --
+clicks            80.0     80.75    si   si     si
+clicks            90.0     89.10    si   si     si
+clicks           100.0     99.38    si   si     si
+clicks           110.0    112.35    si   si     si
+clicks           120.0    117.45    si   si     si
+clicks           130.0    129.20    si   si     si
+clicks           140.0    143.55    si   si     si
+clicks           150.0    152.00    si   si     si
+clicks           160.0     80.75    --   si     --
+clicks           170.0     86.13    --   si     si
+clicks           180.0     89.10    --   si     si
+clicks           190.0     95.70    --   si     si
+clicks           200.0     99.38    --   si     si
+bombo_caja        60.0    117.45    --   si     si
+bombo_caja        70.0    143.55    --   si     --
+bombo_caja        80.0     80.75    si   si     si
+bombo_caja        90.0     92.29    si   si     si
+bombo_caja       100.0     99.38    si   si     si
+bombo_caja       110.0     73.83    --   --     --
+bombo_caja       120.0     80.75    --   --     --
+bombo_caja       130.0     86.13    --   --     --
+bombo_caja       140.0    139.67    si   si     si
+bombo_caja       150.0     76.00    --   si     --
+bombo_caja       160.0     80.75    --   si     --
+bombo_caja       170.0     86.13    --   si     si
+bombo_caja       180.0     89.10    --   si     si
+bombo_caja       190.0     95.70    --   si     si
+bombo_caja       200.0     99.38    --   si     si
+debil             60.0    123.05    --   si     si
+debil             70.0    123.05    --   --     --
+debil             80.0    123.05    --   --     --
+debil             90.0    123.05    --   --     --
+debil            100.0    123.05    --   --     --
+debil            110.0    112.35    si   si     si
+debil            120.0    123.05    si   si     si
+debil            130.0    129.20    si   si     si
+debil            140.0    136.00    si   si     si
+debil            150.0    123.05    --   --     --
+debil            160.0    123.05    --   --     --
+debil            170.0    123.05    --   --     --
+debil            180.0    123.05    --   --     --
+debil            190.0    129.20    --   --     --
+debil            200.0    117.45    --   --     --
+swing15           90.0     89.10    si   si     si
+swing15          120.0    120.19    si   si     si
+swing15          140.0    139.67    si   si     si
+swing30           90.0     89.10    si   si     si
+swing30          120.0    117.45    si   si     si
+swing30          140.0    139.67    si   si     si
+rampa100-120     110.0    112.35    si   si     si
+rampa90-130      110.0    123.05    --   --     --
+
+todo           n=53  Acc1=0.43 Acc2=0.74 Plegado=0.64
+dentro 70-160  n=38  Acc1=0.61 Acc2=0.74 Plegado=0.61
+fuera 70-160   n=15  Acc1=0.00 Acc2=0.73 Plegado=0.73
+  clicks       (70-160) n=10 Acc1=0.80 Plegado=0.80
+  bombo_caja   (70-160) n=10 Acc1=0.40 Plegado=0.40
+  debil        (70-160) n=10 Acc1=0.40 Plegado=0.40
+
+real	0m8,743s
+user	0m19,151s
+sys	0m0,439s
