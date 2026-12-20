@@ -79,12 +79,12 @@ music_library.db
 - `fc_corte_hz`: frecuencia de corte adaptativa (100–200 Hz) usada por el crossover LR4 en PC y Android.
 
 ## 5. App Android "Cloud-Fi Go"
-**Ubicación del proyecto Gradle:** `/media/carloseduardo/CIENCIA DE DATOS` (NO dentro de esta carpeta).
+**Ubicación del proyecto Gradle:** `<RAIZ_DEL_PROYECTO_GRADLE>` (NO dentro de esta carpeta).
 `com.cloudfi.go` · Kotlin + Compose · Media3/ExoPlayer · **Room (v5) vía KSP** (kapt no compila con AGP 9 + Kotlin 2.2.10).
 
 **Build/install desde CLI** (no hay JAVA_HOME global; usar el JBR de Android Studio):
 ```bash
-cd "/media/carloseduardo/CIENCIA DE DATOS"
+cd "<RAIZ_DEL_PROYECTO_GRADLE>"
 export JAVA_HOME="$(pwd)/android-studio/jbr"; export PATH="$JAVA_HOME/bin:$PATH"
 ./gradlew :app:assembleDebug --no-configuration-cache
 ./platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk

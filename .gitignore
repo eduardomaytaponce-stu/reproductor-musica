@@ -37,3 +37,35 @@ tap_tempo_*.csv
 propuestatesispdf.tex
 Template_LaTeX_2026.rar
 Reproductor_musical_*.pdf
+
+# Secretos y credenciales (nunca al repo publico)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+local.properties
+google-services.json
+secrets*.json
+secrets*.yml
+secrets*.yaml
+credentials*.json
+*.token
+.netrc
+
+# Entornos virtuales alternativos y herramientas
+venv/
+env/
+.python_packages/
+*.AppImage
+squashfs-root/
+
+# Datos personales o de usuarios (tap-tempo, mediciones de reloj, etiquetas)
+tap_tempo_resultados.csv
+pulso_*.csv
+etiquetas_usuarios*
+*.gpx
+*.fit

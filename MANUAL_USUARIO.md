@@ -106,7 +106,7 @@ El programa filtra por ritmo y energía y arma la secuencia.
 ## Paso 0 · Instalar (o actualizar) la app en el celular
 
 El instalador (APK) se genera en la carpeta del proyecto Android:
-`/media/carloseduardo/CIENCIA DE DATOS/app/build/outputs/apk/debug/app-debug.apk`
+`<RAIZ_DEL_PROYECTO_GRADLE>/app/build/outputs/apk/debug/app-debug.apk`
 
 Tienes dos formas de instalarlo:
 
@@ -115,12 +115,12 @@ Tienes dos formas de instalarlo:
    - Tócalo en tu gestor de archivos y acepta **Instalar** (si es la primera vez, Android te pedirá permitir la instalación desde orígenes desconocidos).
 2. **Por cable USB desde el PC (con Depuración USB activada en el celular):**
    ```bash
-   cd "/media/carloseduardo/CIENCIA DE DATOS"
+   cd "<RAIZ_DEL_PROYECTO_GRADLE>"
    ./platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
    *(Si modificaste código de la app o quieres empaquetar un catálogo nuevo dentro del APK, recompila primero con:*
    ```bash
-   cd "/media/carloseduardo/CIENCIA DE DATOS"
+   cd "<RAIZ_DEL_PROYECTO_GRADLE>"
    export JAVA_HOME="$(pwd)/android-studio/jbr"; export PATH="$JAVA_HOME/bin:$PATH"
    ./gradlew :app:assembleDebug --no-configuration-cache
    ```
